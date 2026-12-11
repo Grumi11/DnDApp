@@ -1,0 +1,17 @@
+# Fejlesztői adatbázis. Indítás: docker compose up -d   (leállítás: docker compose down)
+services:
+  db:
+    image: postgres:17
+    container_name: dndapp-db
+    environment:
+      POSTGRES_USER: dnd
+      POSTGRES_PASSWORD: dnd_dev_password
+      POSTGRES_DB: dndapp
+    ports:
+      # 5433 a gépen, hogy ne ütközzön egy esetleg már futó másik Postgresszel (5432)
+      - "5433:5432"
+    volumes:
+      - dndapp-data:/var/lib/postgresql/data
+
+volumes:
+  dndapp-data:

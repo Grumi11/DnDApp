@@ -1,0 +1,1748 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>DnDApp</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  /* ===== Téma: a színeket a csúszka állítja (--h = árnyalat, --sa/--sb = telítettség) ===== */
+  :root {
+    --h: 215; --sa: 55%; --sb: 22%;
+    --accent:        hsl(var(--h) var(--sa) 62%);
+    --accent-bright: hsl(var(--h) var(--sa) 78%);
+    --accent-dim:    hsl(var(--h) var(--sa) 32%);
+    --accent-soft:   hsl(var(--h) var(--sa) 62% / .16);
+    --accent-line:   hsl(var(--h) var(--sa) 62% / .35);
+    --bg-app:   hsl(var(--h) var(--sb) 4%);
+    --bg-panel: hsl(var(--h) var(--sb) 8%);
+    --bg-raise: hsl(var(--h) var(--sb) 12%);
+    --bg-slot:  hsl(var(--h) var(--sb) 10%);
+    --glow:     hsl(var(--h) var(--sa) 50% / .28);
+    --text: #ede6d6; --muted: #949088;
+
+    --r-common: #a0a0a0; --r-uncommon: #2ecc71; --r-rare: #4da3ff;
+    --r-veryrare: #b866ff; --r-legendary: #ff9933; --r-artifact: #e5484d;
+
+    --slot: clamp(46px, 13.5vw, 60px);
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; }
+  html { background: var(--bg-app); }
+  body {
+    font-family: 'Inter', system-ui, sans-serif; color: var(--text);
+    background: radial-gradient(circle at 50% 15%, hsl(var(--h) var(--sb) 13%) 0%, var(--bg-app) 70%) fixed;
+    min-height: 100vh;
+  }
+  button { font: inherit; color: inherit; }
+  .fantasy { font-family: 'Cinzel', serif; }
+
+  /* ===== Fejléc ===== */
+  header {
+    position: sticky; top: 0; z-index: 10;
+    padding: 10px 14px 8px; padding-top: max(10px, env(safe-area-inset-top));
+    background: linear-gradient(180deg, hsl(var(--h) var(--sb) 11%), hsl(var(--h) var(--sb) 8%));
+    border-bottom: 1px solid var(--accent-line);
+  }
+  .head-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .who { min-width: 0; }
+  .who h1 { margin: 0; font-size: 17px; color: var(--accent-bright); letter-spacing: .04em; display: flex; align-items: center; gap: 6px; }
+  .who h1 select {
+    font-family: 'Cinzel', serif; font-size: 17px; font-weight: 700; color: var(--accent-bright);
+    background: transparent; border: 0; padding: 0; max-width: 46vw; appearance: none; -webkit-appearance: none;
+  }
+  .who h1 select option { background: var(--bg-panel); color: var(--text); }
+  .badge {
+    font-family: 'Inter', sans-serif; font-size: 10px; font-weight: 600; white-space: nowrap;
+    padding: 2px 6px; border-radius: 4px; color: var(--accent); background: var(--accent-soft); border: 1px solid var(--accent-line);
+  }
+  .who p { margin: 2px 0 0; font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .chips { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+  .chip {
+    display: flex; align-items: center; gap: 5px; padding: 4px 8px; border-radius: 8px;
+    background: var(--bg-raise); border: 1px solid var(--accent-line); font-size: 12px; font-weight: 600;
+  }
+  .chip svg { width: 15px; height: 15px; color: var(--accent); }
+  .chip .k { font-size: 9px; color: var(--muted); text-transform: uppercase; line-height: 1; }
+  .chip .v { line-height: 1.1; }
+  .coin { width: 13px; height: 13px; border-radius: 50%; background: linear-gradient(135deg, #ffe28a, #b58324); border: 1px solid #fff2bd80; }
+  .icon-btn { background: var(--bg-raise); border: 1px solid var(--accent-line); border-radius: 8px; width: 32px; height: 32px; display: grid; place-items: center; cursor: pointer; }
+  .icon-btn svg { width: 17px; height: 17px; color: var(--accent); }
+
+  .weight { margin-top: 7px; display: flex; align-items: center; gap: 8px; font-size: 10px; color: var(--muted); }
+  .bar { flex: 1; height: 6px; background: #0007; border-radius: 99px; overflow: hidden; border: 1px solid #ffffff0d; }
+  .bar > div { height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--accent-dim), var(--accent-bright)); transition: width .3s; }
+  .bar.over > div { background: linear-gradient(90deg, #7a2323, #e5484d); }
+
+  /* Beállítások lenyíló (nyelv + szín) */
+  #settings {
+    position: absolute; right: 12px; top: calc(100% + 6px); width: min(300px, calc(100vw - 24px));
+    background: var(--bg-panel); border: 1px solid var(--accent-line); border-radius: 12px; padding: 12px;
+    box-shadow: 0 12px 30px #000c;
+  }
+  #settings[hidden] { display: none; }
+  #settings h4 { margin: 0 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  .lang-switch { display: flex; gap: 6px; margin-bottom: 12px; }
+  .lang-switch button { flex: 1; padding: 8px; border-radius: 8px; background: var(--bg-raise); border: 1px solid transparent; cursor: pointer; }
+  .lang-switch button.active { border-color: var(--accent); color: var(--accent-bright); background: var(--accent-soft); }
+  #themeSlider {
+    width: 100%; height: 22px; -webkit-appearance: none; appearance: none; border-radius: 99px; outline: none; cursor: pointer;
+    background: linear-gradient(90deg,
+      hsl(0 60% 50%), hsl(40 60% 50%), hsl(80 60% 50%), hsl(120 60% 45%), hsl(160 60% 45%),
+      hsl(200 60% 50%), hsl(240 60% 55%), hsl(280 60% 55%), hsl(320 60% 50%), hsl(360 60% 50%) 90%,
+      #9a9a9a 91%, #d0d0d0);
+  }
+  #themeSlider::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; border-radius: 50%; background: #fff; border: 3px solid #0009; }
+  #themeSlider::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: #fff; border: 3px solid #0009; }
+  .slider-labels { display: flex; justify-content: space-between; font-size: 10px; color: var(--muted); margin-top: 4px; }
+
+  /* ===== Elrendezés ===== */
+  main { display: grid; grid-template-columns: 1fr; grid-template-areas: "doll" "bag"; }
+  @media (orientation: landscape) and (min-width: 640px) {
+    main { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "doll bag"; gap: 0 12px; padding: 0 8px; }
+  }
+  @media (min-width: 1100px) { main { max-width: 1100px; margin: 0 auto; } }
+  #doll { grid-area: doll; } #bagSection { grid-area: bag; }
+
+  section { padding: 10px 14px; }
+  .section-title { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 0 0 8px; }
+
+  /* Díszes elválasztó */
+  .divider { height: 14px; position: relative; display: flex; align-items: center; justify-content: center; }
+  .divider::before { content: ""; position: absolute; left: 14px; right: 14px; height: 1px;
+    background: linear-gradient(90deg, transparent, var(--accent-dim) 20%, var(--accent) 50%, var(--accent-dim) 80%, transparent); }
+  .divider i { width: 8px; height: 8px; background: var(--accent); transform: rotate(45deg); box-shadow: 0 0 8px var(--accent); z-index: 1; }
+
+  /* ===== Lapok (Statok ↔ Inventory) ===== */
+  #pages { overflow: hidden; transition: height .35s ease; }
+  #track { display: flex; width: 300%; align-items: flex-start; transform: translateX(-33.3333%); transition: transform .35s ease; }
+  .page { width: 33.3333%; min-width: 0; }
+  .page-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 14px 0; }
+  #doll .page-bar { padding: 0 0 8px; }
+  .page-bar h2 { margin: 0; font-size: 16px; color: var(--accent-bright); letter-spacing: .05em; }
+  .nav-arrow {
+    display: inline-flex; align-items: center; gap: 4px; padding: 6px 10px 6px 6px; border-radius: 8px; cursor: pointer;
+    background: var(--bg-raise); border: 1px solid var(--accent-line); color: var(--accent);
+    font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em;
+  }
+  #toInventory, #toActions { padding: 6px 6px 6px 10px; margin-left: auto; }
+
+  /* ===== Akciók lap ===== */
+  #actionsContent { padding: 0 14px 30px; }
+  .act-top { display: flex; align-items: center; gap: 14px; margin-top: 6px; }
+  .orb { width: 150px; height: 150px; flex-shrink: 0; filter: drop-shadow(0 6px 16px #000c); }
+  .orb .hp-half, .orb .star { cursor: pointer; }
+  .orb text { font-family: 'Cinzel', serif; fill: #fff; paint-order: stroke; stroke: #000a; stroke-width: 3px; }
+  .act-side { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+  .economy { display: flex; gap: 6px; flex-wrap: wrap; }
+  .eco {
+    display: flex; align-items: center; gap: 5px; padding: 5px 8px; border-radius: 8px; font-size: 11px; font-weight: 600;
+    background: var(--bg-raise); border: 1px solid #ffffff14; transition: opacity .2s;
+  }
+  .eco svg { width: 14px; height: 14px; }
+  .eco.used { opacity: .3; text-decoration: line-through; }
+  .act-buttons { display: flex; gap: 6px; flex-wrap: wrap; }
+  .speed-note { font-size: 11px; color: var(--muted); }
+
+  .resources { margin-top: 10px; display: grid; gap: 6px; }
+  .res-row { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+  .res-row .rl { width: 110px; flex-shrink: 0; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pips { display: flex; gap: 5px; flex-wrap: wrap; }
+  .pip { width: 13px; height: 13px; transform: rotate(45deg); border-radius: 2px; border: 1.5px solid var(--pip, #4da3ff); }
+  .pip.full { background: var(--pip, #4da3ff); box-shadow: 0 0 6px var(--pip, #4da3ff); }
+  .pip.round { border-radius: 50%; transform: none; }
+
+  .cell svg.cost { position: absolute; top: 5px; left: 5px; width: 11px; height: 11px; margin: 0; }
+  .cell.unavailable { opacity: .35; }
+  .cell .lvl { position: absolute; top: 3px; right: 5px; font-size: 10px; font-weight: 700; color: #fff; text-shadow: 0 1px 2px #000; }
+  #actGrid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; }
+  @media (orientation: landscape) and (min-width: 640px) { #actGrid { grid-template-columns: repeat(8, minmax(0, 1fr)); } }
+  #actGrid .cell svg.ic { margin-bottom: 10px; width: 40%; height: 40%; }
+
+  .d-sub svg { width: 11px; height: 11px; vertical-align: -1px; }
+  .opt-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .opt { padding: 7px 10px; border-radius: 8px; font-size: 12px; cursor: pointer; background: var(--bg-raise); border: 1px solid var(--accent-line); }
+  .opt.active { border-color: var(--accent-bright); background: var(--accent-soft); color: var(--accent-bright); font-weight: 600; }
+  .opt:disabled { opacity: .35; cursor: default; }
+  .num-input { width: 100%; margin-top: 8px; padding: 10px; font-size: 18px; text-align: center; border-radius: 8px;
+    background: #0008; color: var(--text); border: 1px solid var(--accent-line); }
+  .btn-row { display: flex; gap: 8px; margin-top: 10px; }
+  .btn.red { background: linear-gradient(180deg, #ff7b7b, #8a2323); }
+  .btn.green { background: linear-gradient(180deg, #8fe07a, #2d7a1f); }
+  .nav-arrow svg { width: 16px; height: 16px; }
+  .nav-arrow:active { transform: scale(.95); }
+
+  /* ===== Statok lap ===== */
+  #statsContent { padding: 0 14px 30px; }
+  .stats-grid { display: grid; grid-template-columns: 1fr; gap: 0 16px; }
+  @media (orientation: landscape) and (min-width: 640px) { .stats-grid { grid-template-columns: 1fr 1fr; } }
+  .stat-block { margin-top: 6px; }
+  .block-title { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 10px 0 6px; }
+
+  .ability-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  @media (orientation: landscape) and (min-width: 640px) { .ability-grid { grid-template-columns: repeat(6, 1fr); } }
+  .ab-tile, .cb-tile {
+    position: relative; border-radius: 10px; padding: 8px 4px 7px; text-align: center; cursor: pointer;
+    background: radial-gradient(circle at center, hsl(var(--h) var(--sb) 14%) 0%, var(--bg-slot) 100%);
+    border: 1.5px solid var(--accent-line); box-shadow: inset 0 2px 6px #000b; transition: transform .12s;
+  }
+  .ab-tile:active, .cb-tile:active, .row:active { transform: scale(.97); }
+  .ab-tile .k, .cb-tile .k { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+  .ab-tile .v { font-family: 'Cinzel', serif; font-size: 26px; font-weight: 700; color: var(--text); line-height: 1.1; }
+  .ab-tile .m { display: inline-block; margin-top: 2px; font-size: 12px; font-weight: 700; padding: 1px 8px; border-radius: 99px;
+    color: var(--accent-bright); background: var(--accent-soft); border: 1px solid var(--accent-line); }
+  .ab-tile .b { font-size: 9px; color: var(--muted); margin-top: 3px; }
+  .ab-tile.boosted { border-color: var(--accent); }
+  .ab-tile.boosted .v { color: #8fe07a; }
+
+  .combat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .cb-tile .v { font-size: 20px; font-weight: 700; color: var(--accent-bright); }
+  .cb-tile .s { font-size: 10px; color: var(--muted); }
+  .cb-tile svg { width: 14px; height: 14px; color: var(--accent); vertical-align: -2px; margin-right: 2px; }
+
+  .rows { display: grid; grid-template-columns: 1fr; gap: 4px; }
+  .rows.two { grid-template-columns: 1fr 1fr; gap: 4px 8px; }
+  .row {
+    display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 8px; cursor: pointer; font-size: 13px;
+    background: var(--bg-panel); border: 1px solid #ffffff0a; transition: transform .12s;
+  }
+  .row .pd { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--accent-dim); flex-shrink: 0; }
+  .row .pd.on { background: var(--accent); border-color: var(--accent); box-shadow: 0 0 6px var(--accent); }
+  .row .pd.ex { background: var(--accent-bright); border-color: var(--accent-bright); box-shadow: 0 0 0 2px var(--bg-panel), 0 0 0 3.5px var(--accent-bright); }
+  .row .nm { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .ab { font-size: 10px; color: var(--muted); }
+  .row .vl { font-weight: 700; min-width: 28px; text-align: right; color: var(--text); }
+  .row.prof .vl { color: var(--accent-bright); }
+
+  .chip-group { margin-bottom: 8px; }
+  .chip-group .gk { font-size: 10px; color: var(--muted); margin-bottom: 4px; }
+  .pchips { display: flex; flex-wrap: wrap; gap: 5px; }
+  .pchip { font-size: 12px; padding: 4px 9px; border-radius: 99px; background: var(--bg-raise); border: 1px solid var(--accent-line); cursor: pointer; }
+
+  .feature { background: var(--bg-panel); border: 1px solid var(--accent-line); border-radius: 10px; padding: 9px 11px; margin-bottom: 7px; cursor: pointer; }
+  .feature .fh { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .feature .fn { font-family: 'Cinzel', serif; font-weight: 700; font-size: 13px; color: var(--accent-bright); }
+  .feature .fs { font-size: 10px; color: var(--muted); white-space: nowrap; }
+  .feature .fd { font-size: 12px; color: #c9c2b4; line-height: 1.45; margin-top: 4px;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .feature.open .fd { -webkit-line-clamp: unset; display: block; }
+  .empty-note { font-size: 12px; color: var(--muted); font-style: italic; }
+
+  /* Levezetés (a részletek kártyában) */
+  .bd-total { font-family: 'Cinzel', serif; font-size: 30px; font-weight: 700; color: var(--accent-bright); }
+  .bd-list { margin-top: 8px; border-top: 1px solid #ffffff12; }
+  .bd-line { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-bottom: 1px solid #ffffff0d; font-size: 13px; }
+  .bd-line .src small { display: block; font-size: 10px; color: var(--muted); }
+  .bd-line .val { font-weight: 700; white-space: nowrap; }
+  .bd-line .val.pos { color: #8fe07a; } .bd-line .val.neg { color: #ff8a8a; }
+  .bd-line.skip { opacity: .45; } .bd-line.skip .val { text-decoration: line-through; }
+  .bd-line.total { border-bottom: 0; font-weight: 700; }
+
+  /* ===== Paper doll ===== */
+  #doll { background: radial-gradient(ellipse at 50% 45%, var(--glow) 0%, transparent 70%); }
+  .doll-grid { display: grid; grid-template-columns: var(--slot) 1fr var(--slot); gap: 8px; align-items: center; }
+  .slot-col { display: flex; flex-direction: column; gap: 6px; }
+  .figure { position: relative; height: calc(var(--slot) * 6 + 30px); display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .rune { position: absolute; width: 88%; max-width: 230px; color: var(--accent-line); animation: spin 60s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .figure > svg.hero { position: relative; height: 80%; max-height: 270px; filter: drop-shadow(0 10px 18px #000e); }
+  .weapons { display: flex; justify-content: center; gap: 8px; margin-top: 10px; }
+  .weapons { gap: 18px; }
+  .weapon-set { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .set-label { font-size: 9px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+  .set-cells { display: flex; gap: 6px; }
+  .set-cells .cell { width: var(--slot); }
+
+  /* ===== Cellák (slot és táska) ===== */
+  .cell {
+    aspect-ratio: 1; position: relative; border-radius: 8px; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: radial-gradient(circle at center, hsl(var(--h) var(--sb) 14%) 0%, var(--bg-slot) 100%);
+    border: 1.5px solid var(--accent-line); box-shadow: inset 0 2px 6px #000b;
+    transition: transform .12s, border-color .15s, background .15s, opacity .15s;
+    user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation;
+  }
+  .cell:active { transform: scale(.95); }
+  /* Tárgyon a böngésző ne görgessen magától: mi döntjük el, hogy görgetés vagy húzás (lásd JS) */
+  .cell[data-id] { touch-action: none; }
+  .cell svg { width: 46%; height: 46%; }
+  .cell .lbl { position: absolute; bottom: 3px; left: 2px; right: 2px; text-align: center; font-size: 8px; line-height: 1; text-transform: uppercase; letter-spacing: .02em; color: #ffffff55; white-space: nowrap; overflow: hidden; }
+  .cell.empty svg { color: #ffffff22; }
+  .cell.selected { outline: 2px solid var(--accent-bright); outline-offset: 1px; z-index: 2; }
+  .cell.blank { cursor: default; opacity: .55; }
+  .cell .name { position: absolute; bottom: 3px; left: 3px; right: 3px; font-size: 8.5px; line-height: 1.1; text-align: center; color: #ffffffb0;
+    overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  #bagGrid .cell svg { margin-bottom: 10px; width: 40%; height: 40%; }
+  .cell .qty { position: absolute; top: 3px; right: 5px; font-size: 10px; font-weight: 700; color: #fff; text-shadow: 0 1px 2px #000; }
+  .cell .dot { position: absolute; top: 4px; left: 4px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+
+  /* Ritkaság szerinti keret és belső ragyogás */
+  .r-Common    { border-color: #a0a0a088; }
+  .r-Uncommon  { border-color: var(--r-uncommon);  background: radial-gradient(circle, #2ecc7133 0%, var(--bg-slot) 80%); box-shadow: inset 0 0 10px #2ecc7140; }
+  .r-Rare      { border-color: var(--r-rare);      background: radial-gradient(circle, #4da3ff38 0%, var(--bg-slot) 80%); box-shadow: inset 0 0 12px #4da3ff55; }
+  .r-VeryRare  { border-color: var(--r-veryrare);  background: radial-gradient(circle, #b866ff3d 0%, var(--bg-slot) 80%); box-shadow: inset 0 0 12px #b866ff60; }
+  .r-Legendary { border-color: var(--r-legendary); background: radial-gradient(circle, #ff99333f 0%, var(--bg-slot) 80%); box-shadow: inset 0 0 14px #ff993366; }
+  .r-Artifact  { border-color: var(--r-artifact);  background: radial-gradient(circle, #e5484d40 0%, var(--bg-slot) 80%); box-shadow: inset 0 0 14px #e5484d66; }
+
+  /* Húzás közben: ahova be lehet húzni, az világos; a többi elhalványul */
+  body.dragging .can-drop { border: 2px solid var(--accent-bright) !important; background: hsl(var(--h) var(--sa) 42% / .6) !important; box-shadow: 0 0 16px var(--accent-bright) !important; }
+  body.dragging .can-drop.hover { background: hsl(var(--h) var(--sa) 58% / .75) !important; transform: scale(1.08); }
+  body.dragging .no-drop { opacity: .3; }
+  body.dragging #bagSection.can-drop { border: 0 !important; box-shadow: inset 0 0 0 2px var(--accent-bright) !important; border-radius: 10px; }
+  .ghost { position: fixed; z-index: 100; pointer-events: none; width: 64px; transform: translate(-50%, -70%) scale(1.1); box-shadow: 0 10px 24px #000e; opacity: .95; }
+  .drag-source { opacity: .25; }
+  /* Húzás közben az oldal nem görgethető kézzel (csak az automatikus görgetés mozgatja) */
+  /* (csak a html-en: ha a body is overflow:hidden lenne, a ragadós fejléc elcsúszna) */
+  html.no-scroll { overflow: hidden; overscroll-behavior: none; }
+  html.no-scroll body { touch-action: none; }
+
+  /* ===== Táska ===== */
+  .bag-bar { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 8px; }
+  .tabs { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+  .tab, .small-btn { font-size: 11px; padding: 5px 9px; border-radius: 6px; border: 1px solid transparent; color: var(--muted); background: none; white-space: nowrap; cursor: pointer; }
+  .tab.active { color: var(--accent-bright); background: var(--accent-soft); border-color: var(--accent-line); font-weight: 600; }
+  .small-btn { color: var(--accent); background: var(--bg-raise); border-color: var(--accent-line); flex-shrink: 0; }
+  #bagGrid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; }
+
+  .flash { animation: flash 1.2s ease; }
+  @keyframes flash { 0%, 40% { color: #8fe07a; text-shadow: 0 0 10px #8fe07a; } 100% { } }
+
+  /* Mini ability sáv a figura alatt */
+  .mini-abilities { position: relative; z-index: 2; width: 100%; display: grid; grid-template-columns: repeat(6, 1fr); gap: 2px;
+    background: hsl(var(--h) var(--sb) 8% / .92); border: 1px solid var(--accent-line); border-radius: 8px; padding: 4px; margin-top: -6px; }
+  .mini-abilities div { text-align: center; }
+  .mini-abilities .k { font-size: 8px; color: var(--muted); }
+  .mini-abilities .v { font-size: 12px; font-weight: 700; }
+  .mini-abilities .up .v { color: #8fe07a; }
+
+  /* ===== Részletek kártya ===== */
+  #details {
+    position: fixed; left: 10px; right: 10px; bottom: 10px; z-index: 40; padding: 14px;
+    padding-bottom: max(14px, env(safe-area-inset-bottom));
+    background: hsl(var(--h) var(--sb) 8% / .98); border: 1px solid var(--accent); border-radius: 14px;
+    box-shadow: 0 12px 40px #000f; max-height: 60vh; overflow-y: auto;
+  }
+  #details[hidden] { display: none; }
+  @media (min-width: 900px) { #details { left: auto; width: 360px; right: 16px; bottom: 16px; } }
+  .d-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+  .d-title { display: flex; gap: 10px; align-items: center; min-width: 0; }
+  .d-icon { width: 46px; height: 46px; flex-shrink: 0; }
+  .d-title h3 { margin: 0; font-size: 15px; }
+  .d-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .d-stat { margin-top: 10px; padding: 7px 10px; border-radius: 8px; background: #0006; border: 1px solid #ffffff0d;
+    display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
+  .d-stat b { color: var(--accent-bright); }
+  .props { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+  .props span { font-size: 11px; padding: 3px 7px; border-radius: 99px; background: var(--bg-raise); border: 1px solid var(--accent-line); }
+  .props span.mod { color: #8fe07a; border-color: #8fe07a55; }
+  .props span.warn { color: #f0a050; border-color: #f0a05055; }
+  .d-desc { font-size: 12.5px; line-height: 1.5; color: #d4cec0; margin: 8px 0 0; }
+  .d-actions { margin-top: 12px; display: flex; gap: 8px; }
+  .btn { flex: 1; padding: 11px; border-radius: 10px; border: 0; cursor: pointer; font-family: 'Cinzel', serif; font-weight: 700; font-size: 13px; letter-spacing: .03em;
+    background: linear-gradient(180deg, var(--accent-bright), var(--accent-dim)); color: #0b0c10; }
+  .btn.secondary { background: var(--bg-raise); color: var(--accent-bright); border: 1px solid var(--accent); }
+  .btn:disabled { opacity: .45; cursor: default; }
+  .close { width: 30px; height: 30px; border-radius: 8px; border: 0; background: #ffffff10; color: var(--muted); cursor: pointer; flex-shrink: 0; }
+
+  #toast { position: fixed; top: 90px; left: 50%; transform: translateX(-50%); z-index: 60; pointer-events: none;
+    background: var(--bg-raise); border: 1px solid var(--accent); color: var(--accent-bright); font-size: 12px;
+    padding: 7px 14px; border-radius: 99px; box-shadow: 0 6px 18px #000a; opacity: 0; transition: opacity .2s; max-width: 90vw; text-align: center; }
+  #toast.show { opacity: 1; }
+  #toast.error { border-color: #e5484d; color: #ff9b9b; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="head-row">
+    <div class="who">
+      <h1><select id="characterSelect"></select><span class="badge" id="levelBadge"></span></h1>
+      <p id="subtitle"></p>
+    </div>
+    <div class="chips">
+      <div class="chip" id="goldChip"><span class="coin"></span><span id="goldValue">–</span></div>
+      <button class="icon-btn" id="settingsBtn" aria-label="Settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+      </button>
+    </div>
+  </div>
+  <div class="weight">
+    <span id="weightLabel"></span>
+    <div class="bar" id="weightBar"><div></div></div>
+    <span id="weightText"></span>
+  </div>
+
+  <div id="settings" hidden>
+    <h4 data-t="language"></h4>
+    <div class="lang-switch">
+      <button data-lang="hu">Magyar</button>
+      <button data-lang="en">English</button>
+    </div>
+    <h4 data-t="color"></h4>
+    <input type="range" id="themeSlider" min="0" max="400" step="1">
+    <div class="slider-labels"><span data-t="colorful"></span><span data-t="silver"></span></div>
+  </div>
+</header>
+
+<!-- Két lap egymás mellett: [Statok][Inventory]. Váltáskor az egész sáv elcsúszik. -->
+<div id="pages">
+<div id="track">
+
+<div class="page" id="statsPage">
+  <div class="page-bar">
+    <h2 class="fantasy" data-t="stats"></h2>
+    <button class="nav-arrow" id="toInventory" aria-label="Inventory">
+      <span data-t="inventory"></span>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 5l7 7-7 7"/></svg>
+    </button>
+  </div>
+  <div id="statsContent"></div>
+</div>
+
+<div class="page" id="invPage">
+<main>
+  <section id="doll">
+    <div class="page-bar">
+      <button class="nav-arrow" id="toStats" aria-label="Stats">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15 5l-7 7 7 7"/></svg>
+        <span data-t="stats"></span>
+      </button>
+      <button class="nav-arrow" id="toActions" aria-label="Actions">
+        <span data-t="actionsTitle"></span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 5l7 7-7 7"/></svg>
+      </button>
+    </div>
+    <div class="doll-grid">
+      <div class="slot-col" id="leftSlots"></div>
+      <div class="figure">
+        <svg class="rune" viewBox="0 0 200 200" fill="none" stroke="currentColor">
+          <circle cx="100" cy="100" r="92" stroke-dasharray="6 4"/><circle cx="100" cy="100" r="76" stroke-width=".8"/>
+          <polygon points="100,14 174,143 26,143" stroke-width=".6"/><polygon points="100,186 174,57 26,57" stroke-width=".6"/>
+        </svg>
+        <svg class="hero" viewBox="0 0 200 310" fill="none">
+          <defs>
+            <linearGradient id="gCloak" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:hsl(var(--h) var(--sb) 22%)"/><stop offset="1" style="stop-color:hsl(var(--h) var(--sb) 8%)"/></linearGradient>
+            <linearGradient id="gArmor" x1="0" y1="0" x2=".6" y2="1"><stop offset="0" style="stop-color:hsl(var(--h) var(--sb) 38%)"/><stop offset="1" style="stop-color:hsl(var(--h) var(--sb) 10%)"/></linearGradient>
+          </defs>
+          <ellipse cx="100" cy="292" rx="54" ry="10" fill="#000a"/>
+          <ellipse cx="100" cy="292" rx="46" ry="7" style="stroke:var(--accent-line)"/>
+          <path d="M62 76 L42 250 L82 262 L100 254 L118 262 L158 250 L138 76 Z" fill="url(#gCloak)" style="stroke:hsl(var(--h) var(--sb) 28%)"/>
+          <path d="M80 175 L74 284 L92 286 L97 195 L103 195 L108 286 L126 284 L120 175 Z" style="fill:hsl(var(--h) var(--sb) 9%);stroke:hsl(var(--h) var(--sb) 22%)"/>
+          <path d="M74 234 L94 236 L92 286 L72 286 Z M106 236 L126 234 L128 286 L108 286 Z" fill="#1d1916" style="stroke:var(--accent)" stroke-width=".9"/>
+          <path d="M68 74 L132 74 L124 168 L100 182 L76 168 Z" fill="url(#gArmor)" style="stroke:var(--accent)" stroke-width="1.4"/>
+          <path d="M76 96 Q100 112 124 96 M78 122 Q100 136 122 122" style="stroke:var(--accent)" stroke-width="1.1"/>
+          <path d="M52 76 Q66 64 82 76 L76 102 Q58 98 52 76 Z M148 76 Q134 64 118 76 L124 102 Q142 98 148 76 Z" style="fill:hsl(var(--h) var(--sb) 22%);stroke:var(--accent)" stroke-width="1.3"/>
+          <path d="M55 96 L46 164 L60 166 L68 102 Z M145 96 L154 164 L140 166 L132 102 Z" style="fill:hsl(var(--h) var(--sb) 12%);stroke:hsl(var(--h) var(--sb) 26%)"/>
+          <rect x="75" y="154" width="50" height="10" rx="2" fill="#2b2019" style="stroke:var(--accent)"/>
+          <rect x="94" y="152" width="12" height="14" rx="2" style="fill:var(--accent)"/>
+          <path d="M77 52 Q100 22 123 52 L128 76 Q100 84 72 76 Z" style="fill:hsl(var(--h) var(--sb) 16%);stroke:var(--accent)" stroke-width="1.2"/>
+          <path d="M84 48 Q100 36 116 48 Q114 68 100 72 Q86 68 84 48 Z" fill="#090a0d"/>
+          <ellipse cx="93" cy="54" rx="2.5" ry="1.3" style="fill:var(--accent-bright)"/><ellipse cx="107" cy="54" rx="2.5" ry="1.3" style="fill:var(--accent-bright)"/>
+        </svg>
+        <div class="mini-abilities" id="miniAbilities"></div>
+      </div>
+      <div class="slot-col" id="rightSlots"></div>
+    </div>
+    <div class="weapons" id="weaponSlots"></div>
+  </section>
+
+  <section id="bagSection" data-drop="bag">
+    <div class="divider"><i></i></div>
+    <div class="bag-bar">
+      <div class="tabs" id="tabs"></div>
+      <button class="small-btn" id="sortBtn"></button>
+    </div>
+    <div id="bagGrid"></div>
+  </section>
+</main>
+</div>
+
+<div class="page" id="actionsPage">
+  <div class="page-bar">
+    <button class="nav-arrow" id="actionsBack" aria-label="Inventory">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15 5l-7 7 7 7"/></svg>
+      <span data-t="inventory"></span>
+    </button>
+    <h2 class="fantasy" data-t="actionsTitle"></h2>
+  </div>
+  <div id="actionsContent"></div>
+</div>
+
+</div>
+</div>
+
+<div id="details" hidden></div>
+<div id="toast"></div>
+
+<script>
+// =====================================================================
+// Ideiglenes felület (sima HTML + JS) az API kipróbálásához.
+// Később React (web) és MAUI (telefon) váltja, de a kinézet ötletei átvihetők.
+// Egérrel: fogd meg és húzd. Telefonon: tartsd nyomva egy pillanatig, aztán húzd.
+// =====================================================================
+
+// ---------- Fordítások ----------
+const I18N = {
+  hu: {
+    actionsTitle: 'Akciók',
+    cost: { Action: 'Akció', BonusAction: 'Bónusz akció', Reaction: 'Reakció', Free: 'Ingyenes', Special: 'Hosszabb idő' },
+    actTabs: { all: 'Összes', attack: 'Támadás', spell: 'Varázslat', feature: 'Képesség', item: 'Tárgy', basic: 'Általános' },
+    basic: {
+      Dash: ['Futás', 'Ebben a körben még egyszer annyit mozoghatsz, mint a sebességed.'],
+      Disengage: ['Elszakadás', 'A mozgásod a kör hátralévő részében nem vált ki alkalmi támadást.'],
+      Dodge: ['Kitérés', 'A következő körödig ellened a támadások hátrányban vannak, és előnnyel dobsz Ügyesség mentőt.'],
+      Help: ['Segítség', 'Egy társad előnnyel dobhat a következő próbájára vagy támadására.'],
+      Hide: ['Elbújás', 'Lopakodás próbát dobsz, hogy elrejtőzz.'],
+      Search: ['Keresés', 'Észlelés vagy Nyomozás próbát dobsz, hogy megtalálj valamit.'],
+      Ready: ['Készenlét', 'Megadsz egy feltételt és egy akciót; ha a feltétel teljesül, reakcióként végrehajtod.'],
+      UseObject: ['Tárgy használata', 'Egy tárgyat használsz, ami akciót igényel (pl. kart húzol, ajtót nyitsz).'],
+      Shove: ['Lökés', 'Atlétika próbával feldöntesz vagy 5 lábbal ellöksz egy lényt.'],
+      Grapple: ['Megragadás', 'Atlétika próbával megragadsz egy lényt; a sebessége 0 lesz.'],
+      Throw: ['Hajítás', 'Rögtönzött tárgyat dobsz el: 1d4 sebzés, 20/60 láb.']
+    },
+    unarmed: 'Fegyvertelen ütés', unarmedDesc: 'Ököl, rúgás, fejelés: 1 + Erő módosító zúzó sebzés.',
+    endTurn: 'Kör vége', rest: 'Pihenés', shortRest: 'Rövid pihenő', longRest: 'Hosszú pihenő',
+    shortRestDesc: 'Legalább 1 óra. Visszatöltődnek a rövid pihenőre töltődő képességek (pl. Második szél) és a Pact slotok.',
+    longRestDesc: 'Legalább 8 óra. Minden erőforrás visszatöltődik, és teljes lesz a HP.',
+    resSlot: n => `${n}. szintű slot`, resPact: n => `Pact (${n}. szint)`,
+    cantrip: 'Cantrip', spellLvl: n => `${n}. szintű varázslat`,
+    rangeFt: (a, b) => b ? `${a}/${b} láb` : `${a} láb`, rangeSelf: 'Saját magad',
+    hit: n => `${n} találat`, saveDc: (ab, dc) => `${ab} mentő · DC ${dc}`, areaFt: n => `${n} láb sugár`,
+    concentration: 'Koncentráció', ammoTitle: 'Lőszer', basicAmmo: 'Sima (∞)', slotTitle: 'Melyik slotból?',
+    rolledHeal: 'Mennyit dobtál? (gyógyítás)', use: 'Használat', damageBtn: 'Sebzés', healBtn: 'Gyógyítás', tempBtn: 'Ideiglenes HP',
+    amount: 'Mennyi?', hpTitle: 'Életerő', deathSaves: 'Halálmentők', usedToast: n => `Használva: ${n}`, temp: 'ideiglenes',
+    actionErrors: { ActionNotFound: 'Ez az akció már nem érhető el.', NotPrepared: 'Ez a varázslat nincs előkészítve.',
+      InvalidSlot: 'Ebből a slotból nem varázsolható.', NoResourceLeft: 'Elfogyott.', ActionUsed: 'Az akciódat már elhasználtad ebben a körben.',
+      BonusActionUsed: 'A bónusz akciódat már elhasználtad ebben a körben.', ReactionUsed: 'A reakciódat már elhasználtad.',
+      InvalidAmmo: 'Ez a lőszer nem jó ehhez a fegyverhez.', InvalidRequest: 'Hibás kérés.' },
+    inventory: 'Felszerelés',
+    sec: { abilities: 'Tulajdonságok', combat: 'Harc', saves: 'Mentődobások', skills: 'Képzettségek',
+           proficiencies: 'Jártasságok', features: 'Képességek' },
+    combat: { ArmorClass: 'Páncélosztály', Initiative: 'Kezdeményezés', Speed: 'Sebesség', MaxHitPoints: 'Életerő',
+              ProficiencyBonus: 'Jártassági bónusz', PassivePerception: 'Passzív észlelés' },
+    combatShort: { ArmorClass: 'AC', Initiative: 'Kezd.', Speed: 'Seb.', MaxHitPoints: 'HP', ProficiencyBonus: 'Jártasság', PassivePerception: 'Passzív észl.' },
+    src: { Base: 'Alap', Race: 'Faj', Class: 'Class', Item: 'Tárgy', Chosen: 'Választott', AbilityModifier: 'módosító',
+           Proficiency: 'Jártasság', Expertise: 'Szakértelem (dupla jártasság)', Armor: 'Páncél', Shield: 'Pajzs',
+           HeavyArmorPenalty: 'Nehéz páncél, kevés Erő', Level: 'Karakterszint alapján' },
+    skills: { 'Acrobatics': 'Akrobatika', 'Animal Handling': 'Állatidomítás', 'Arcana': 'Mágiaismeret', 'Athletics': 'Atlétika',
+              'Deception': 'Megtévesztés', 'History': 'Történelem', 'Insight': 'Éleslátás', 'Intimidation': 'Megfélemlítés',
+              'Investigation': 'Nyomozás', 'Medicine': 'Orvoslás', 'Nature': 'Természetismeret', 'Perception': 'Észlelés',
+              'Performance': 'Előadás', 'Persuasion': 'Meggyőzés', 'Religion': 'Vallásismeret', 'Sleight of Hand': 'Kézügyesség',
+              'Stealth': 'Lopakodás', 'Survival': 'Túlélés' },
+    profNames: { 'Simple weapons': 'Egyszerű fegyverek', 'Martial weapons': 'Harci fegyverek', 'Battleaxe': 'Csatabárd',
+                 'Handaxe': 'Kézi fejsze', 'Light hammer': 'Könnyű kalapács', 'Warhammer': 'Harci kalapács',
+                 "Smith's tools": 'Kovácseszközök', "Brewer's supplies": 'Sörfőző felszerelés', "Mason's tools": 'Kőműveseszközök',
+                 "Thieves' tools": 'Tolvajszerszámok' },
+    profGroups: { Armor: 'Páncélok', Weapon: 'Fegyverek', Tool: 'Eszközök' },
+    levelShort: n => `${n}. szint`, total: 'Összesen', noFeatures: 'Még nincs képesség.', baseShort: 'alap',
+    sourcesOf: 'Honnan van:', perRest: '',
+    language: 'Nyelv', color: 'Színtéma', colorful: 'Színes', silver: 'Ezüst',
+    level: n => `${n}. SZINT`, weight: 'Súly', weightUnit: 'font', stats: 'Statok',
+    tabs: { all: 'Összes', weapon: 'Fegyver', armor: 'Viselet', consumable: 'Fogyóeszköz', misc: 'Egyéb' },
+    sortName: 'Név', sortRarity: 'Ritkaság',
+    slots: { Head: 'Fej', Face: 'Arc', Throat: 'Nyak', Shoulders: 'Köpeny', Torso: 'Felsőtest', Body: 'Páncél',
+             Arms: 'Kar', Hands: 'Kesztyű', Waist: 'Öv', Feet: 'Csizma', Ring1: 'Gyűrű 1', Ring2: 'Gyűrű 2',
+             MainHand: 'Főkéz', OffHand: 'Mellékkéz', RangedMainHand: 'Táv. főkéz', RangedOffHand: 'Táv. mellékkéz' },
+    // Rövid felirat az üres slotokba (a teljes név a koppintáskor / húzáskor jelenik meg)
+    slotShort: { Head: 'Fej', Face: 'Arc', Throat: 'Nyak', Shoulders: 'Köpeny', Torso: 'Felső', Body: 'Páncél',
+                 Arms: 'Kar', Hands: 'Kesztyű', Waist: 'Öv', Feet: 'Csizma', Ring1: 'Gyűrű 1', Ring2: 'Gyűrű 2',
+                 MainHand: 'Fő', OffHand: 'Mellék', RangedMainHand: 'Fő', RangedOffHand: 'Mellék' },
+    melee: 'Közelharc', ranged: 'Távolsági', rangedWeapon: 'távolsági fegyver', meleeWeapon: 'közelharci fegyver',
+    props: { Light: 'Könnyű', Finesse: 'Kecses', Heavy: 'Nehéz', TwoHanded: 'Kétkezes', Thrown: 'Hajítható',
+             Reach: 'Hosszú elérés', Loading: 'Töltés', Ammunition: 'Lőszer' },
+    abilities: { Strength: 'ERŐ', Dexterity: 'ÜGY', Constitution: 'ÁLL', Intelligence: 'INT', Wisdom: 'BÖL', Charisma: 'KAR' },
+    rarity: { Common: 'Közönséges', Uncommon: 'Nem mindennapi', Rare: 'Ritka', VeryRare: 'Nagyon ritka', Legendary: 'Legendás', Artifact: 'Ereklye' },
+    kind: { Weapon: 'Fegyver', Armor: 'Páncél', Ammunition: 'Lőszer', Item: 'Tárgy' },
+    ammo: { Arrow: 'Nyílvessző', Bolt: 'Számszeríjvessző', SlingBullet: 'Parittyagolyó', BlowgunNeedle: 'Fúvócső-tű' },
+    usesAmmo: a => `Lőszer: ${a} (a sima végtelen)`, onHit: d => `Találatkor +${d}`, pieces: n => `${n} db`,
+    damage: { Acid: 'sav', Bludgeoning: 'zúzó', Cold: 'hideg', Fire: 'tűz', Force: 'erő', Lightning: 'villám', Necrotic: 'nekrotikus',
+              Piercing: 'szúró', Poison: 'méreg', Psychic: 'pszichikai', Radiant: 'sugárzó', Slashing: 'vágó', Thunder: 'mennydörgés' },
+    weaponCat: { Simple: 'Egyszerű', Martial: 'Harci' },
+    armorCat: { Light: 'Könnyű páncél', Medium: 'Közepes páncél', Heavy: 'Nehéz páncél', Shield: 'Pajzs' },
+    target: { Strength: 'Erő', Dexterity: 'Ügyesség', Constitution: 'Állóképesség', Intelligence: 'Intelligencia', Wisdom: 'Bölcsesség', Charisma: 'Karizma',
+              ArmorClass: 'AC', Speed: 'Sebesség', MaxHitPoints: 'Max HP', Initiative: 'Kezdeményezés', AttackRoll: 'Támadás', DamageRoll: 'Sebzés',
+              SavingThrows: 'Mentődobások', SpellSaveDc: 'Varázslat DC', SpellAttack: 'Varázstámadás' },
+    twoHanded: 'Kétkezes', versatile: d => `Sokoldalú (${d})`, strReq: n => `${n} Erő kell`, stealthDis: 'Lopakodás hátrány',
+    homebrew: 'Homebrew', plusDex: '+ ÜGY', plusDexMax: n => `+ ÜGY (max ${n})`,
+    equip: 'Felszerelés', unequip: 'Levétel', notEquippable: 'Nem vehető fel',
+    emptySlot: s => `Üres hely: ${s}`, belongsTo: (i, s) => `${i} ide való: ${s}`,
+    equipped: n => `Felszerelve: ${n}`, unequipped: n => `Levéve: ${n}`,
+    hp: 'HP', speed: 'Sebesség', prof: 'Profic.', init: 'Kezd.', ft: 'láb', base: 'alap',
+    gold: (gp, sp, cp) => `${gp} arany, ${sp} ezüst, ${cp} réz`,
+    noCharacter: 'Nincs karakter az adatbázisban.', apiDown: 'Nem érem el az API-t.',
+    errors: { ItemNotFound: 'Nincs ilyen tárgy.', NotEquippable: 'Ez a tárgy nem vehető fel.', WrongSlot: 'Ez a tárgy nem ide való.',
+              OffHandNeedsLight: 'Mellékkézbe csak könnyű (Light) fegyver mehet, és a főkézben is könnyű fegyver kell legyen.' }
+  },
+  en: {
+    actionsTitle: 'Actions',
+    cost: { Action: 'Action', BonusAction: 'Bonus action', Reaction: 'Reaction', Free: 'Free', Special: 'Longer' },
+    actTabs: { all: 'All', attack: 'Attacks', spell: 'Spells', feature: 'Features', item: 'Items', basic: 'General' },
+    basic: {
+      Dash: ['Dash', 'Gain extra movement equal to your speed this turn.'],
+      Disengage: ['Disengage', 'Your movement doesn’t provoke opportunity attacks for the rest of the turn.'],
+      Dodge: ['Dodge', 'Until your next turn, attacks against you have disadvantage and you have advantage on Dexterity saves.'],
+      Help: ['Help', 'An ally gains advantage on their next ability check or attack.'],
+      Hide: ['Hide', 'Make a Stealth check to hide.'],
+      Search: ['Search', 'Make a Perception or Investigation check to find something.'],
+      Ready: ['Ready', 'Choose a trigger and an action; when it happens, take it as a reaction.'],
+      UseObject: ['Use an Object', 'Interact with an object that requires your action.'],
+      Shove: ['Shove', 'Make an Athletics check to knock a creature prone or push it 5 feet.'],
+      Grapple: ['Grapple', 'Make an Athletics check to grapple a creature; its speed becomes 0.'],
+      Throw: ['Throw', 'Throw an improvised object: 1d4 damage, 20/60 ft.']
+    },
+    unarmed: 'Unarmed strike', unarmedDesc: 'Punch, kick or headbutt: 1 + Strength modifier bludgeoning damage.',
+    endTurn: 'End turn', rest: 'Rest', shortRest: 'Short rest', longRest: 'Long rest',
+    shortRestDesc: 'At least 1 hour. Short-rest features (e.g. Second Wind) and Pact slots recharge.',
+    longRestDesc: 'At least 8 hours. All resources recharge and hit points are restored.',
+    resSlot: n => `Level ${n} slots`, resPact: n => `Pact (level ${n})`,
+    cantrip: 'Cantrip', spellLvl: n => `Level ${n} spell`,
+    rangeFt: (a, b) => b ? `${a}/${b} ft` : `${a} ft`, rangeSelf: 'Self',
+    hit: n => `${n} to hit`, saveDc: (ab, dc) => `${ab} save · DC ${dc}`, areaFt: n => `${n} ft radius`,
+    concentration: 'Concentration', ammoTitle: 'Ammunition', basicAmmo: 'Basic (∞)', slotTitle: 'Which slot?',
+    rolledHeal: 'What did you roll? (healing)', use: 'Use', damageBtn: 'Damage', healBtn: 'Heal', tempBtn: 'Temp HP',
+    amount: 'Amount', hpTitle: 'Hit points', deathSaves: 'Death saves', usedToast: n => `Used: ${n}`, temp: 'temp',
+    actionErrors: { ActionNotFound: 'This action is no longer available.', NotPrepared: 'This spell is not prepared.',
+      InvalidSlot: 'You can’t cast it from that slot.', NoResourceLeft: 'None left.', ActionUsed: 'You already used your action this turn.',
+      BonusActionUsed: 'You already used your bonus action this turn.', ReactionUsed: 'You already used your reaction.',
+      InvalidAmmo: 'That ammunition doesn’t fit this weapon.', InvalidRequest: 'Invalid request.' },
+    inventory: 'Inventory',
+    sec: { abilities: 'Abilities', combat: 'Combat', saves: 'Saving throws', skills: 'Skills',
+           proficiencies: 'Proficiencies', features: 'Features & traits' },
+    combat: { ArmorClass: 'Armor Class', Initiative: 'Initiative', Speed: 'Speed', MaxHitPoints: 'Hit points',
+              ProficiencyBonus: 'Proficiency bonus', PassivePerception: 'Passive Perception' },
+    combatShort: { ArmorClass: 'AC', Initiative: 'Init.', Speed: 'Speed', MaxHitPoints: 'HP', ProficiencyBonus: 'Prof.', PassivePerception: 'Passive Perc.' },
+    src: { Base: 'Base', Race: 'Race', Class: 'Class', Item: 'Item', Chosen: 'Chosen', AbilityModifier: 'modifier',
+           Proficiency: 'Proficiency', Expertise: 'Expertise (double proficiency)', Armor: 'Armor', Shield: 'Shield',
+           HeavyArmorPenalty: 'Heavy armor, low Strength', Level: 'From character level' },
+    skills: {},
+    profNames: {},
+    profGroups: { Armor: 'Armor', Weapon: 'Weapons', Tool: 'Tools' },
+    levelShort: n => `Level ${n}`, total: 'Total', noFeatures: 'No features yet.', baseShort: 'base',
+    sourcesOf: 'Sources:', perRest: '',
+    language: 'Language', color: 'Color theme', colorful: 'Colorful', silver: 'Silver',
+    level: n => `LEVEL ${n}`, weight: 'Weight', weightUnit: 'lb', stats: 'Stats',
+    tabs: { all: 'All', weapon: 'Weapons', armor: 'Wearables', consumable: 'Consumables', misc: 'Misc' },
+    sortName: 'Name', sortRarity: 'Rarity',
+    slots: { Head: 'Head', Face: 'Face', Throat: 'Neck', Shoulders: 'Cloak', Torso: 'Torso', Body: 'Armor',
+             Arms: 'Arms', Hands: 'Gloves', Waist: 'Belt', Feet: 'Boots', Ring1: 'Ring 1', Ring2: 'Ring 2',
+             MainHand: 'Main hand', OffHand: 'Off hand', RangedMainHand: 'Ranged main', RangedOffHand: 'Ranged off' },
+    slotShort: { Head: 'Head', Face: 'Face', Throat: 'Neck', Shoulders: 'Cloak', Torso: 'Torso', Body: 'Armor',
+                 Arms: 'Arms', Hands: 'Gloves', Waist: 'Belt', Feet: 'Boots', Ring1: 'Ring 1', Ring2: 'Ring 2',
+                 MainHand: 'Main', OffHand: 'Off', RangedMainHand: 'Main', RangedOffHand: 'Off' },
+    melee: 'Melee', ranged: 'Ranged', rangedWeapon: 'ranged weapon', meleeWeapon: 'melee weapon',
+    props: { Light: 'Light', Finesse: 'Finesse', Heavy: 'Heavy', TwoHanded: 'Two-handed', Thrown: 'Thrown',
+             Reach: 'Reach', Loading: 'Loading', Ammunition: 'Ammunition' },
+    abilities: { Strength: 'STR', Dexterity: 'DEX', Constitution: 'CON', Intelligence: 'INT', Wisdom: 'WIS', Charisma: 'CHA' },
+    rarity: { Common: 'Common', Uncommon: 'Uncommon', Rare: 'Rare', VeryRare: 'Very rare', Legendary: 'Legendary', Artifact: 'Artifact' },
+    kind: { Weapon: 'Weapon', Armor: 'Armor', Ammunition: 'Ammunition', Item: 'Item' },
+    ammo: { Arrow: 'Arrow', Bolt: 'Bolt', SlingBullet: 'Sling bullet', BlowgunNeedle: 'Blowgun needle' },
+    usesAmmo: a => `Ammo: ${a} (basic is unlimited)`, onHit: d => `On hit +${d}`, pieces: n => `${n} pcs`,
+    damage: { Acid: 'acid', Bludgeoning: 'bludgeoning', Cold: 'cold', Fire: 'fire', Force: 'force', Lightning: 'lightning', Necrotic: 'necrotic',
+              Piercing: 'piercing', Poison: 'poison', Psychic: 'psychic', Radiant: 'radiant', Slashing: 'slashing', Thunder: 'thunder' },
+    weaponCat: { Simple: 'Simple', Martial: 'Martial' },
+    armorCat: { Light: 'Light armor', Medium: 'Medium armor', Heavy: 'Heavy armor', Shield: 'Shield' },
+    target: { Strength: 'Strength', Dexterity: 'Dexterity', Constitution: 'Constitution', Intelligence: 'Intelligence', Wisdom: 'Wisdom', Charisma: 'Charisma',
+              ArmorClass: 'AC', Speed: 'Speed', MaxHitPoints: 'Max HP', Initiative: 'Initiative', AttackRoll: 'Attack', DamageRoll: 'Damage',
+              SavingThrows: 'Saving throws', SpellSaveDc: 'Spell DC', SpellAttack: 'Spell attack' },
+    twoHanded: 'Two-handed', versatile: d => `Versatile (${d})`, strReq: n => `Str ${n} required`, stealthDis: 'Stealth disadvantage',
+    homebrew: 'Homebrew', plusDex: '+ DEX', plusDexMax: n => `+ DEX (max ${n})`,
+    equip: 'Equip', unequip: 'Unequip', notEquippable: 'Cannot be equipped',
+    emptySlot: s => `Empty slot: ${s}`, belongsTo: (i, s) => `${i} goes in: ${s}`,
+    equipped: n => `Equipped: ${n}`, unequipped: n => `Unequipped: ${n}`,
+    hp: 'HP', speed: 'Speed', prof: 'Prof.', init: 'Init.', ft: 'ft', base: 'base',
+    gold: (gp, sp, cp) => `${gp} gp, ${sp} sp, ${cp} cp`,
+    noCharacter: 'No characters in the database.', apiDown: 'Cannot reach the API.',
+    errors: { ItemNotFound: 'Item not found.', NotEquippable: 'This item cannot be equipped.', WrongSlot: 'This item does not go there.',
+              OffHandNeedsLight: 'Only a Light weapon can go in the off hand, and the main hand weapon must be Light too.' }
+  }
+};
+
+// ---------- Beállítások mentése (a böngészőben, ha engedi) ----------
+const store = {
+  get(key, fallback) { try { return localStorage.getItem(key) ?? fallback; } catch { return fallback; } },
+  set(key, value) { try { localStorage.setItem(key, value); } catch { } }
+};
+
+let lang = store.get('lang', 'hu');
+const t = () => I18N[lang];
+
+// ---------- Ikonok ----------
+const ICONS = {
+  head:   '<path d="M5 13a7 7 0 0 1 14 0v5l-3 2H8l-3-2v-5z"/><path d="M9 13h6M12 6v4"/>',
+  mask:   '<path d="M4 7c4-2 12-2 16 0 0 7-3 12-8 12S4 14 4 7z"/><path d="M8 11h2M14 11h2"/>',
+  cloak:  '<path d="M7 4h10l3 16-8-2-8 2L7 4z"/><path d="M9 4c1 3 5 3 6 0"/>',
+  armor:  '<path d="M6 4l6 2 6-2 2 5-3 2v9H7v-9L4 9l2-5z"/><path d="M12 6v14"/>',
+  bracer: '<path d="M7 5h10v14H7z"/><path d="M7 9h10M7 15h10"/>',
+  gloves: '<path d="M7 11V6a1.5 1.5 0 0 1 3 0v4m0-4a1.5 1.5 0 0 1 3 0v4m0-3a1.5 1.5 0 0 1 3 0v5l1 5H8l-2-5v-3a1.5 1.5 0 0 1 1-1.4"/>',
+  belt:   '<path d="M3 10h18v4H3z"/><path d="M10 9h4v6h-4z"/>',
+  boots:  '<path d="M8 4h5v10l5 2v4H6v-4l2-2V4z"/>',
+  amulet: '<path d="M7 4c0 5 10 5 10 0"/><circle cx="12" cy="14" r="5"/><circle cx="12" cy="14" r="2"/>',
+  ring:   '<circle cx="12" cy="14" r="6"/><path d="M9 7l3-3 3 3-3 2-3-2z"/>',
+  sword:  '<path d="M19 3l2 2-11 11-2-2L19 3z"/><path d="M6 14l4 4M4 20l3-3"/>',
+  axe:    '<path d="M14 4c4 0 6 3 6 6-3 0-6-2-6-6z"/><path d="M15 9L4 20"/>',
+  bow:    '<path d="M6 4c8 2 12 10 12 16"/><path d="M6 4l12 16"/><path d="M5 19L19 5m-3 0h3v3"/>',
+  crossbow: '<path d="M4 8c4-3 12-3 16 0"/><path d="M12 6v14"/><path d="M4 8l8 4 8-4"/><path d="M10 18h4"/>',
+  dagger: '<path d="M14 4l6-1-1 6-8 8-3-3 6-10z"/><path d="M8 14l-3 3 2 2 3-3"/>',
+  shield: '<path d="M12 3l7 3v6c0 4.5-3 8.2-7 9.5-4-1.3-7-5-7-9.5V6l7-3z"/>',
+  torch:  '<path d="M12 3c2 2.5 3 4.5 1.5 6.5-.8 1-2.2 1-3 0C9 7.5 10 5.5 12 3z"/><path d="M10 11h4l-1 10h-2l-1-10z"/>',
+  arrow:  '<path d="M4 20L18 6"/><path d="M13 5h6v6"/><path d="M4 20l1-4M4 20l4-1M7 17l-2 0M7 17l0 2"/>',
+  bolt:   '<path d="M5 19L17 7"/><path d="M14 5l5 0 0 5-5-5z"/><path d="M5 19l2-4 2 2-4 2z"/>',
+  fist:   '<path d="M7 11V8a1.5 1.5 0 0 1 3 0v2m0-2.5a1.5 1.5 0 0 1 3 0V10m0-1.5a1.5 1.5 0 0 1 3 0V11m0-1a1.5 1.5 0 0 1 3 0v4a6 6 0 0 1-6 6h-1a6 6 0 0 1-6-6v-2a1.5 1.5 0 0 1 3 0"/>',
+  run:    '<circle cx="14" cy="4.5" r="1.8"/><path d="M8 21l3-6 3 2v5M6 12l3-4 4 1 2 4 3 1"/>',
+  disengage: '<path d="M4 12h10M10 8l4 4-4 4"/><path d="M18 5v14"/>',
+  dodge:  '<path d="M4 18c4 0 4-12 8-12s4 12 8 12"/><path d="M12 3v3"/>',
+  help:   '<path d="M8 13l3 3 6-6"/><circle cx="12" cy="12" r="9"/>',
+  hide:   '<path d="M3 12s3.5-6 9-6c2 0 3.6.8 5 1.8M21 12s-3.5 6-9 6c-2 0-3.6-.8-5-1.8"/><path d="M4 20L20 4"/>',
+  search: '<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/>',
+  ready:  '<path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9"/>',
+  hand:   '<path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V11m0-6.5a1.5 1.5 0 0 1 3 0V11m0-5a1.5 1.5 0 0 1 3 0v8a6 6 0 0 1-6 6h-.5a6 6 0 0 1-5-2.7L3.5 14a1.5 1.5 0 0 1 2.4-1.7L8 14"/>',
+  shove:  '<path d="M3 12h9M8 8l4 4-4 4"/><rect x="15" y="5" width="6" height="14" rx="1"/>',
+  grapple: '<path d="M6 8c0-2 2-4 6-4s6 2 6 4v3a6 6 0 0 1-12 0z"/><path d="M9 10h6M12 17v4"/>',
+  throw:  '<circle cx="18" cy="6" r="2.5"/><path d="M3 20c3-8 8-12 13-13"/>',
+  spark:  '<path d="M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4z"/><path d="M19 3v4M17 5h4"/>',
+  star:   '<polygon points="12,3 14.6,9 21,9.3 16,13.4 17.7,20 12,16.3 6.3,20 8,13.4 3,9.3 9.4,9"/>',
+  potion: '<path d="M10 3h4v3l3 4v8a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2v-8l3-4V3z"/><path d="M8 14h8"/>',
+  scroll: '<path d="M6 4h11a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/><path d="M9 8h6M9 12h6M9 16h3"/>',
+  rope:   '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="3.5"/>',
+  gem:    '<polygon points="6,4 18,4 21,9 12,20 3,9"/><path d="M3 9h18"/>',
+  bag:    '<path d="M6 8h12l1 12H5L6 8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>'
+};
+const svg = (name, extra = '') => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" ${extra}>${ICONS[name]}</svg>`;
+
+const RARITY_COLOR = { Common: '#d0d0d0', Uncommon: '#2ecc71', Rare: '#4da3ff', VeryRare: '#c07bff', Legendary: '#ff9933', Artifact: '#ff6b6b' };
+const RARITY_ORDER = ['Common', 'Uncommon', 'Rare', 'VeryRare', 'Legendary', 'Artifact'];
+
+// A felszerelés helyei a figura körül. A gyűrűből kettő van (index: 0 és 1).
+const LEFT_SLOTS   = [['Head', 'head'], ['Face', 'mask'], ['Throat', 'amulet'], ['Shoulders', 'cloak'], ['Torso', 'armor'], ['Body', 'armor']];
+const RIGHT_SLOTS  = [['Arms', 'bracer'], ['Hands', 'gloves'], ['Waist', 'belt'], ['Feet', 'boots'], ['Ring1', 'ring'], ['Ring2', 'ring']];
+const MELEE_SLOTS  = [['MainHand', 'sword'], ['OffHand', 'shield']];
+const RANGED_SLOTS = [['RangedMainHand', 'crossbow'], ['RangedOffHand', 'crossbow']];
+
+// Ha a tárgynak van saját ikonja (Icon mező), azt használjuk; különben a típusából találjuk ki.
+// (A névből már nem lehet, mert az nyelvtől függ.)
+function iconFor(item) {
+  if (item.icon && ICONS[item.icon]) return item.icon;
+  if (item.weapon) return item.weapon.isRanged ? 'bow' : 'sword';
+  if (item.ammunition) return item.ammunition.ammunitionType === 'Bolt' ? 'bolt' : 'arrow';
+  if (item.armor) return item.armor.category === 'Shield' ? 'shield' : 'armor';
+  const bySlot = { Head: 'head', Face: 'mask', Throat: 'amulet', Shoulders: 'cloak', Torso: 'armor', Body: 'armor', Arms: 'bracer',
+                   Hands: 'gloves', Waist: 'belt', Feet: 'boots', Ring: 'ring', Hand: 'torch' };
+  if (item.wearSlot) return bySlot[item.wearSlot] ?? 'bag';
+  return 'bag';
+}
+
+function categoryOf(item) {
+  if (item.weapon) return 'weapon';
+  if (item.ammunition) return 'consumable';
+  if (item.armor || (item.wearSlot && item.wearSlot !== 'Hand')) return 'armor';
+  if (['potion', 'scroll'].includes(iconFor(item))) return 'consumable';
+  return 'misc';
+}
+
+// ---------- Állapot ----------
+let sheet = null;
+let previousSheet = null;
+let selectedItemId = null;
+let activeTab = 'all';
+let sortBy = 'name';
+
+const $ = id => document.getElementById(id);
+
+// ---------- Téma (színcsúszka) ----------
+// 0–360: árnyalat (piros → narancs → zöld → kék → lila → piros), 361–400: ezüst (szürke)
+function applyTheme(value) {
+  const v = Number(value);
+  const root = document.documentElement.style;
+  if (v > 360) {
+    root.setProperty('--sa', '0%');
+    root.setProperty('--sb', '0%');
+  } else {
+    root.setProperty('--h', v);
+    root.setProperty('--sa', '55%');
+    root.setProperty('--sb', '22%');
+  }
+}
+
+// ---------- API ----------
+// Minden kéréssel elküldjük a választott nyelvet: a tárgyak nevét már lefordítva kapjuk vissza
+async function api(url, options = {}) {
+  const res = await fetch(url, { ...options, headers: { 'Accept-Language': lang, ...options.headers } });
+  if (!res.ok) {
+    let message = res.statusText;
+    try {
+      const body = await res.json();
+      message = t().errors[body.code] ?? t().actionErrors[body.code] ?? body.code ?? message;
+    } catch { }
+    throw new Error(message);
+  }
+  return res.status === 204 ? null : res.json();
+}
+
+let toastTimer;
+function toast(text, isError = false) {
+  const el = $('toast');
+  el.textContent = text;
+  el.className = 'show' + (isError ? ' error' : '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.className = '', 2000);
+}
+
+async function loadCharacters() {
+  const characters = await api('/api/characters');
+  $('characterSelect').innerHTML = characters.map(c => `<option value="${c.id}">${c.name.toUpperCase()}</option>`).join('');
+  if (characters.length) await loadSheet();
+  else toast(t().noCharacter, true);
+}
+
+async function loadSheet() {
+  previousSheet = sheet;
+  sheet = await api(`/api/characters/${$('characterSelect').value}/sheet`);
+  render();
+}
+
+async function equip(item, slot = null) {
+  try {
+    await api(`/api/items/${item.id}/equip${slot ? `?slot=${slot}` : ''}`, { method: 'POST' });
+    toast(t().equipped(item.name));
+    await loadSheet();
+  } catch (e) { toast(e.message, true); }
+}
+
+async function unequip(item) {
+  try {
+    await api(`/api/items/${item.id}/unequip`, { method: 'POST' });
+    toast(t().unequipped(item.name));
+    await loadSheet();
+  } catch (e) { toast(e.message, true); }
+}
+
+// ---------- Megjelenítés ----------
+const signed = n => (n >= 0 ? '+' : '') + n;
+// Zölden felvillan, ami változott az előző betöltéshez képest (pl. AC felvétel után)
+const flash = (now, before) => before !== undefined && now !== before ? 'flash' : '';
+
+function renderStaticTexts() {
+  document.documentElement.lang = lang;
+  document.querySelectorAll('[data-t]').forEach(el => el.textContent = t()[el.dataset.t]);
+  document.querySelectorAll('.lang-switch button').forEach(b => b.classList.toggle('active', b.dataset.lang === lang));
+  $('weightLabel').textContent = t().weight + ':';
+}
+
+function render() {
+  renderStaticTexts();
+  if (!sheet) return;
+  const old = previousSheet;
+
+  // Fejléc
+  $('levelBadge').textContent = t().level(sheet.level);
+  $('subtitle').textContent = `${sheet.race} • ${sheet.classes.map(c => `${c.name} ${c.level}`).join(' / ')}`;
+  const gp = Math.floor(sheet.copper / 100), sp = Math.floor(sheet.copper % 100 / 10), cp = sheet.copper % 10;
+  $('goldValue').textContent = gp.toLocaleString(lang);
+  $('goldChip').title = t().gold(gp, sp, cp);
+
+  const weight = sheet.items.reduce((sum, i) => sum + i.weight * i.quantity, 0);
+  const pct = Math.min(100, weight / sheet.carryCapacity * 100);
+  $('weightBar').firstElementChild.style.width = pct + '%';
+  $('weightBar').classList.toggle('over', weight > sheet.carryCapacity);
+  $('weightText').textContent = `${+weight.toFixed(1)} / ${sheet.carryCapacity} ${t().weightUnit}`;
+
+  // Felszerelés
+  const slotCell = ([slot, emptyIcon]) => {
+    const item = sheet.items.find(i => i.equippedSlot === slot);
+    const label = t().slots[slot];
+    if (!item) {
+      return `<div class="cell empty" data-drop="slot:${slot}" data-empty="${label}" title="${label}">
+                ${svg(emptyIcon)}<span class="lbl">${t().slotShort[slot]}</span></div>`;
+    }
+    return itemCell(item, `data-drop="slot:${slot}"`);
+  };
+  $('leftSlots').innerHTML = LEFT_SLOTS.map(slotCell).join('');
+  $('rightSlots').innerHTML = RIGHT_SLOTS.map(slotCell).join('');
+  $('weaponSlots').innerHTML = `
+    <div class="weapon-set"><div class="set-label">${t().melee}</div><div class="set-cells">${MELEE_SLOTS.map(slotCell).join('')}</div></div>
+    <div class="weapon-set"><div class="set-label">${t().ranged}</div><div class="set-cells">${RANGED_SLOTS.map(slotCell).join('')}</div></div>`;
+
+  // Mini ability sáv
+  $('miniAbilities').innerHTML = sheet.abilities.map(a => `
+    <div class="${a.score > a.base ? 'up' : ''}" title="${t().base}: ${a.base}">
+      <div class="k">${t().abilities[a.ability]}</div>
+      <div class="v ${flash(a.score, old?.abilities.find(x => x.ability === a.ability)?.score)}">${a.score}</div>
+    </div>`).join('');
+
+  // Táska
+  $('tabs').innerHTML = Object.entries(t().tabs).map(([key, label]) =>
+    `<button class="tab ${key === activeTab ? 'active' : ''}" data-tab="${key}">${label}</button>`).join('');
+  $('sortBtn').textContent = '⇅ ' + (sortBy === 'name' ? t().sortName : t().sortRarity);
+
+  let bag = sheet.items.filter(i => !i.equippedSlot && (activeTab === 'all' || categoryOf(i) === activeTab));
+  bag.sort(sortBy === 'name'
+    ? (a, b) => a.name.localeCompare(b.name)
+    : (a, b) => RARITY_ORDER.indexOf(b.rarity) - RARITY_ORDER.indexOf(a.rarity) || a.name.localeCompare(b.name));
+  const cells = Math.max(20, Math.ceil(bag.length / 5) * 5);
+  $('bagGrid').innerHTML = Array.from({ length: cells }, (_, i) =>
+    bag[i] ? itemCell(bag[i], '', true) : '<div class="cell blank"></div>').join('');
+
+  renderDetails();
+  wireEvents();
+  previousSheet = sheet; // a következő rajzolás már ehhez hasonlít (ne villanjon újra fülváltáskor)
+}
+
+function itemCell(item, attrs = '', showName = false) {
+  const selected = item.id === selectedItemId ? 'selected' : '';
+  const dot = !item.equippedSlot && item.allowedSlots.length ? '<span class="dot"></span>' : '';
+  return `<div class="cell r-${item.rarity} ${selected}" data-id="${item.id}" ${attrs} style="color:${RARITY_COLOR[item.rarity]}">
+            ${dot}${item.quantity > 1 ? `<span class="qty">x${item.quantity}</span>` : ''}${svg(iconFor(item))}${showName ? `<span class="name">${item.name}</span>` : ''}</div>`;
+}
+
+function itemTypeText(item) {
+  if (item.armor) return t().armorCat[item.armor.category];
+  if (item.ammunition) return `${t().kind.Ammunition} · ${t().ammo[item.ammunition.ammunitionType]}`;
+  if (item.weapon) return `${t().weaponCat[item.weapon.category]} ${item.weapon.isRanged ? t().rangedWeapon : t().meleeWeapon}`;
+  return item.allowedSlots.length ? item.allowedSlots.map(s => t().slots[s]).join(' / ') : t().kind.Item;
+}
+
+function renderDetails() {
+  const item = sheet.items.find(i => i.id === selectedItemId);
+  const box = $('details');
+  if (!item) { box.hidden = true; return; }
+
+  let mainStat = '';
+  const props = [];
+  if (item.weapon) {
+    const w = item.weapon;
+    mainStat = `${w.damageDiceCount}d${w.damageDiceSides} ${t().damage[w.damageType]}`;
+    // A [Flags] enum JSON-ban így jön: "Finesse, Light, Thrown"
+    const flags = w.properties === 'None' ? [] : w.properties.split(', ');
+    for (const f of flags) {
+      if (f === 'Ammunition') continue; // külön sorban írjuk ki, milyen lőszer
+      props.push(f === 'Versatile' ? t().versatile(`${w.damageDiceCount}d${w.damageDiceSides + 2}`) : (t().props[f] ?? f));
+    }
+    if (w.ammunitionType) props.push(t().usesAmmo(t().ammo[w.ammunitionType].toLowerCase()));
+  }
+  if (item.ammunition?.extraDamageDiceCount) {
+    const am = item.ammunition;
+    mainStat = t().onHit(`${am.extraDamageDiceCount}d${am.extraDamageDiceSides} ${t().damage[am.extraDamageType]}`);
+  }
+  if (item.armor) {
+    const a = item.armor;
+    if (a.category === 'Shield') mainStat = `+${a.baseArmorClass} AC`;
+    else mainStat = `AC ${a.baseArmorClass} ${a.maxDexBonus === null ? t().plusDex : a.maxDexBonus > 0 ? t().plusDexMax(a.maxDexBonus) : ''}`;
+  }
+  const warnings = [];
+  if (item.armor?.strengthRequirement) warnings.push(t().strReq(item.armor.strengthRequirement));
+  if (item.armor?.stealthDisadvantage) warnings.push(t().stealthDis);
+  if (item.isHomeBrew) props.push(t().homebrew);
+  const mods = item.modifiers.map(m => m.type === 'SetTo'
+    ? `${t().target[m.target]} = ${m.value}` : `${signed(m.value)} ${t().target[m.target]}`);
+
+  const value = item.valueInCopper >= 100 ? `${(item.valueInCopper / 100).toLocaleString(lang)} gp` : `${item.valueInCopper} cp`;
+  const action = !item.allowedSlots.length
+    ? `<button class="btn" disabled>${t().notEquippable}</button>`
+    : item.equippedSlot
+      ? `<button class="btn secondary" id="actionBtn">${t().unequip}</button>`
+      : `<button class="btn" id="actionBtn">${t().equip}</button>`;
+
+  box.innerHTML = `
+    <div class="d-head">
+      <div class="d-title">
+        <div class="cell d-icon r-${item.rarity}" style="color:${RARITY_COLOR[item.rarity]}">${svg(iconFor(item))}</div>
+        <div>
+          <h3 class="fantasy" style="color:${RARITY_COLOR[item.rarity]}">${item.name}</h3>
+          <div class="d-sub">${t().rarity[item.rarity]} • ${itemTypeText(item)}</div>
+        </div>
+      </div>
+      <button class="close" id="closeDetails">✕</button>
+    </div>
+    <div class="d-stat"><b>${mainStat || '—'}</b><span>${item.quantity > 1 ? t().pieces(item.quantity) + ' • ' : ''}${item.weight} ${t().weightUnit} • ${value}</span></div>
+    ${props.length || mods.length || warnings.length ? `<div class="props">
+      ${mods.map(m => `<span class="mod">${m}</span>`).join('')}
+      ${props.map(p => `<span>${p}</span>`).join('')}
+      ${warnings.map(w => `<span class="warn">${w}</span>`).join('')}
+    </div>` : ''}
+    ${item.description ? `<p class="d-desc">${item.description}</p>` : ''}
+    <div class="d-actions">${action}</div>`;
+  box.hidden = false;
+
+  $('closeDetails').onclick = () => selectItem(null);
+  const btn = $('actionBtn');
+  if (btn) btn.onclick = () => item.equippedSlot ? unequip(item) : equip(item);
+}
+
+function selectItem(id) {
+  selectedItemId = id;
+  render();
+}
+
+// ---------- Események ----------
+let suppressClick = false;
+
+function wireEvents() {
+  document.querySelectorAll('.cell[data-id]').forEach(el => {
+    if (el.closest('#details')) return;
+    const item = sheet.items.find(i => i.id === Number(el.dataset.id));
+    el.onclick = () => { if (!suppressClick) onItemTap(item); };
+    el.oncontextmenu = e => e.preventDefault();
+    el.onpointerdown = e => onPointerDown(e, item, el); // nem felvehető tárgynál is kell (görgetés miatt)
+  });
+  document.querySelectorAll('.cell.empty').forEach(el => el.onclick = () => toast(t().emptySlot(el.dataset.empty)));
+  document.querySelectorAll('.tab').forEach(el => el.onclick = () => { activeTab = el.dataset.tab; render(); });
+}
+
+// Egy koppintás: részletek. Dupla koppintás: felvesz (ha táskában van) / levesz (ha fel van véve).
+// Saját időzítéssel, mert a böngésző "dblclick" eseménye telefonon nem megbízható.
+const DOUBLE_TAP_MS = 300;
+let lastTap = { id: null, time: 0 };
+
+function onItemTap(item) {
+  const now = Date.now();
+  const isDouble = lastTap.id === item.id && now - lastTap.time < DOUBLE_TAP_MS;
+  lastTap = isDouble ? { id: null, time: 0 } : { id: item.id, time: now };
+
+  if (!isDouble) { selectItem(item.id); return; }
+  if (item.equippedSlot) unequip(item);
+  else if (item.allowedSlots.length) equip(item);
+}
+
+// ---------- Húzás (egér és érintés is, Pointer Events-szel) ----------
+// A böngésző beépített drag & dropja telefonon nem működik, ezért saját megoldás.
+const LONG_PRESS_MS = 280;
+const MOVE_TOLERANCE = 10;
+let drag = null;
+
+function onPointerDown(e, item, el) {
+  if (e.button > 0) return;
+  const canDrag = item.allowedSlots.length > 0;
+  drag = { item, el, x: e.clientX, y: e.clientY, pointerId: e.pointerId, type: e.pointerType, active: false, canDrag };
+  if (e.pointerType !== 'mouse' && canDrag) drag.timer = setTimeout(startDrag, LONG_PRESS_MS);
+}
+
+function isValidTarget(target, item) {
+  const where = target.dataset.drop;
+  if (where === 'bag') return !!item.equippedSlot;
+  const slot = where.slice('slot:'.length);
+  return slot !== item.equippedSlot && item.allowedSlots.includes(slot); // másik slotba mozgatás / csere is mehet
+}
+
+function startDrag() {
+  if (!drag) return;
+  drag.active = true;
+  navigator.vibrate?.(15);
+
+  const ghost = drag.el.cloneNode(true);
+  ghost.classList.add('ghost');
+  ghost.querySelector('.name')?.remove();
+  document.body.appendChild(ghost);
+  drag.ghost = ghost;
+  moveGhost(drag.x, drag.y);
+
+  drag.el.classList.add('drag-source');
+  document.body.classList.add('dragging');
+  document.documentElement.classList.add('no-scroll');
+  drag.lastX = drag.x;
+  drag.lastY = drag.y;
+  drag.frame = requestAnimationFrame(autoScroll);
+  document.querySelectorAll('[data-drop]').forEach(target => {
+    if (target === drag.el && target.dataset.drop !== 'bag') return;
+    target.classList.add(isValidTarget(target, drag.item) ? 'can-drop' : 'no-drop');
+  });
+}
+
+function moveGhost(x, y) {
+  drag.ghost.style.left = x + 'px';
+  drag.ghost.style.top = y + 'px';
+}
+
+// A legbelső célpont az ujj alatt (egy slot fontosabb, mint a körülötte lévő táska szekció)
+function targetAt(x, y) {
+  return document.elementFromPoint(x, y)?.closest('[data-drop]') ?? null;
+}
+
+document.addEventListener('pointermove', e => {
+  if (!drag || e.pointerId !== drag.pointerId) return;
+  const distance = Math.hypot(e.clientX - drag.x, e.clientY - drag.y);
+  if (!drag.active) {
+    if (drag.type === 'mouse') { if (distance > 5 && drag.canDrag) startDrag(); else return; }
+    else {
+      // Megmozdult, mielőtt a nyomva tartás letelt volna → ez görgetés, nem húzás
+      if (distance > MOVE_TOLERANCE) {
+        const { pointerId, y } = drag;
+        endDrag();
+        startTouchScroll(pointerId, y);
+      }
+      return;
+    }
+  }
+  drag.lastX = e.clientX;
+  drag.lastY = e.clientY;
+  moveGhost(e.clientX, e.clientY);
+  updateHover();
+});
+
+function updateHover() {
+  document.querySelectorAll('.hover').forEach(el => el.classList.remove('hover'));
+  const target = targetAt(drag.lastX, drag.lastY);
+  if (target?.classList.contains('can-drop')) target.classList.add('hover');
+}
+
+// Ha húzás közben a képernyő tetejéhez / aljához érsz, az oldal arrafelé görget
+// (álló nézetben így a táskából is el lehet érni a felszerelés slotjait).
+const EDGE = 70;        // ilyen közel kell lennie a szélhez (px)
+const MAX_SPEED = 14;   // px / képkocka
+
+function autoScroll() {
+  if (!drag?.active) return;
+  const top = document.querySelector('header').offsetHeight; // a fejléc mindig fent van (sticky)
+  const y = drag.lastY;
+  let speed = 0;
+  if (y < top + EDGE) speed = -MAX_SPEED * Math.min(1, (top + EDGE - y) / EDGE);
+  else if (y > innerHeight - EDGE) speed = MAX_SPEED * Math.min(1, (y - (innerHeight - EDGE)) / EDGE);
+  if (speed) {
+    window.scrollBy(0, speed);
+    updateHover();
+  }
+  drag.frame = requestAnimationFrame(autoScroll);
+}
+
+// ---------- Saját görgetés a tárgyakon ----------
+// A tárgyakon kikapcsoltuk a böngésző görgetését (touch-action: none), mert különben
+// a nyomva tartás alatti apró mozgástól elindul az oldal, és a húzás közben is vele megy.
+// Ha viszont a játékos görgetni akar (megmozdul a nyomva tartás előtt), azt itt csináljuk meg kézzel,
+// lendülettel együtt, hogy olyan legyen, mint a normál görgetés.
+let touchScroll = null;
+let momentumFrame = null;
+
+function startTouchScroll(pointerId, y) {
+  cancelAnimationFrame(momentumFrame);
+  touchScroll = { pointerId, lastY: y, lastTime: performance.now(), velocity: 0 };
+}
+
+document.addEventListener('pointermove', e => {
+  if (!touchScroll || e.pointerId !== touchScroll.pointerId) return;
+  const now = performance.now();
+  const dy = e.clientY - touchScroll.lastY;
+  window.scrollBy(0, -dy);
+  const dt = Math.max(1, now - touchScroll.lastTime);
+  touchScroll.velocity = 0.8 * (dy / dt) + 0.2 * touchScroll.velocity; // px/ms, kicsit simítva
+  touchScroll.lastY = e.clientY;
+  touchScroll.lastTime = now;
+});
+
+function endTouchScroll(e) {
+  if (!touchScroll || e.pointerId !== touchScroll.pointerId) return;
+  let velocity = touchScroll.velocity;
+  touchScroll = null;
+  suppressClick = true;
+  setTimeout(() => suppressClick = false, 0);
+
+  // Lendület: elengedés után még gurul egy kicsit, egyre lassulva
+  const step = () => {
+    if (Math.abs(velocity) < 0.02) return;
+    window.scrollBy(0, -velocity * 16);
+    velocity *= 0.94;
+    momentumFrame = requestAnimationFrame(step);
+  };
+  momentumFrame = requestAnimationFrame(step);
+}
+
+document.addEventListener('pointerup', endTouchScroll);
+document.addEventListener('pointercancel', endTouchScroll);
+document.addEventListener('pointerdown', () => cancelAnimationFrame(momentumFrame)); // új érintés megállítja a gurulást
+
+document.addEventListener('pointerup', async e => {
+  if (!drag || e.pointerId !== drag.pointerId) return;
+  const { active, item } = drag;
+  const target = active ? targetAt(e.clientX, e.clientY) : null;
+  endDrag();
+  if (!active) return;
+
+  suppressClick = true;
+  setTimeout(() => suppressClick = false, 0);
+  if (!target) return;
+
+  if (isValidTarget(target, item)) {
+    if (target.dataset.drop === 'bag') await unequip(item);
+    else await equip(item, target.dataset.drop.slice('slot:'.length));
+  } else if (target.dataset.drop.startsWith('slot:') && target.dataset.drop !== `slot:${item.equippedSlot}`) {
+    toast(t().belongsTo(item.name, item.allowedSlots.map(s => t().slots[s]).join(' / ')), true);
+  }
+});
+
+document.addEventListener('pointercancel', () => endDrag());
+document.addEventListener('touchmove', e => { if (drag?.active) e.preventDefault(); }, { passive: false });
+
+function endDrag() {
+  if (!drag) return;
+  clearTimeout(drag.timer);
+  cancelAnimationFrame(drag.frame);
+  document.documentElement.classList.remove('no-scroll');
+  drag.ghost?.remove();
+  drag.el.classList.remove('drag-source');
+  document.body.classList.remove('dragging');
+  document.querySelectorAll('.can-drop, .no-drop, .hover').forEach(el => el.classList.remove('can-drop', 'no-drop', 'hover'));
+  drag = null;
+}
+
+// =====================================================================
+// Statok lap
+// =====================================================================
+let statsData = null;
+
+// Lapok: [Statok][Felszerelés][Akciók]. A sáv eltolásával váltunk.
+const PAGE_INDEX = { stats: 0, inv: 1, actions: 2 };
+let currentPage = 'inv';
+
+// A lapok tárolója mindig az éppen látható lap magasságát veszi fel
+function syncPagesHeight() {
+  $('pages').style.height = $(currentPage + 'Page').offsetHeight + 'px';
+}
+const pageObserver = new ResizeObserver(syncPagesHeight);
+['statsPage', 'invPage', 'actionsPage'].forEach(id => pageObserver.observe($(id)));
+
+async function showPage(name) {
+  currentPage = name;
+  $('track').style.transform = `translateX(-${PAGE_INDEX[name] * 100 / 3}%)`;
+  selectedItemId = null;
+  $('details').hidden = true;
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  syncPagesHeight();
+  if (name === 'stats') await loadStats();
+  else if (name === 'actions') await loadActions();
+  else if (sheet) render();
+}
+
+// Az éppen látható lap adatainak újratöltése (nyelv- vagy karakterváltáskor)
+function reloadCurrentPage() {
+  if (currentPage === 'stats') loadStats();
+  if (currentPage === 'actions') loadActions();
+}
+
+async function loadStats() {
+  try {
+    statsData = await api(`/api/characters/${$('characterSelect').value}/stats`);
+    renderStats();
+  } catch (e) { toast(e.message, true); }
+}
+
+const skillName = name => t().skills[name] ?? name;
+const profName = p => p.type === 'Armor' ? t().armorCat[p.armorCategory] : (t().profNames[p.name] ?? p.name);
+const sourceRefText = r => r.name ? `${r.name} (${t().src[r.kind].toLowerCase()})` : t().src[r.kind];
+
+function renderStats() {
+  const st = statsData;
+  if (!st) return;
+
+  const shieldIcon = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3z"/></svg>';
+
+  // Tulajdonságok
+  const abilities = st.abilities.map((a, i) => `
+    <div class="ab-tile ${a.score !== a.base ? 'boosted' : ''}" data-ab="${i}">
+      <div class="k">${t().target[a.ability]}</div>
+      <div class="v">${a.score}</div>
+      <div class="m">${signed(a.modifier)}</div>
+      ${a.score !== a.base ? `<div class="b">${t().baseShort}: ${a.base}</div>` : ''}
+    </div>`).join('');
+
+  // Harci értékek
+  const combat = st.combat.map((c, i) => `
+    <div class="cb-tile" data-cb="${i}">
+      <div class="k">${c.key === 'ArmorClass' ? shieldIcon : ''}${t().combatShort[c.key]}</div>
+      <div class="v">${c.key === 'Initiative' ? signed(c.value) : c.key === 'ProficiencyBonus' ? '+' + c.value
+                    : c.key === 'MaxHitPoints' ? `${st.currentHitPoints}<span class="s"> / ${c.value}</span>` : c.value}</div>
+      ${c.key === 'Speed' ? `<div class="s">${t().ft}</div>` : ''}
+    </div>`).join('');
+
+  // Mentődobások és skillek
+  const saves = st.savingThrows.map((sv, i) => `
+    <div class="row ${sv.isProficient ? 'prof' : ''}" data-sv="${i}">
+      <span class="pd ${sv.isProficient ? 'on' : ''}"></span>
+      <span class="nm">${t().target[sv.ability]}</span>
+      <span class="vl">${signed(sv.value)}</span>
+    </div>`).join('');
+
+  const skills = st.skills
+    .map((sk, i) => ({ sk, i }))
+    .sort((a, b) => skillName(a.sk.name).localeCompare(skillName(b.sk.name), lang))
+    .map(({ sk, i }) => `
+    <div class="row ${sk.isProficient ? 'prof' : ''}" data-sk="${i}">
+      <span class="pd ${sk.hasExpertise ? 'ex' : sk.isProficient ? 'on' : ''}"></span>
+      <span class="nm">${skillName(sk.name)} <span class="ab">${t().abilities[sk.ability]}</span></span>
+      <span class="vl">${signed(sk.value)}</span>
+    </div>`).join('');
+
+  // Jártasságok típus szerint csoportosítva
+  const groups = ['Armor', 'Weapon', 'Tool'].map(type => {
+    const list = st.proficiencies.map((p, i) => ({ p, i })).filter(x => x.p.type === type);
+    if (!list.length) return '';
+    return `<div class="chip-group"><div class="gk">${t().profGroups[type]}</div>
+      <div class="pchips">${list.map(({ p, i }) => `<span class="pchip" data-pf="${i}">${profName(p)}</span>`).join('')}</div></div>`;
+  }).join('');
+
+  // Képességek (faji és class)
+  const features = st.features.length ? st.features.map(f => `
+    <div class="feature">
+      <div class="fh">
+        <span class="fn">${f.name}</span>
+        <span class="fs">${f.source.name}${f.level ? ' · ' + t().levelShort(f.level) : ''}</span>
+      </div>
+      <div class="fd">${f.description}</div>
+    </div>`).join('') : `<div class="empty-note">${t().noFeatures}</div>`;
+
+  $('statsContent').innerHTML = `
+    <div class="subtitle-line d-sub" style="margin:6px 0 2px">${st.name} · ${st.race} · ${st.classes.map(c => `${c.name} ${c.level}`).join(' / ')}</div>
+    <div class="stats-grid">
+      <div>
+        <div class="block-title">${t().sec.abilities}</div>
+        <div class="ability-grid">${abilities}</div>
+        <div class="block-title">${t().sec.combat}</div>
+        <div class="combat-grid">${combat}</div>
+        <div class="block-title">${t().sec.saves}</div>
+        <div class="rows two">${saves}</div>
+      </div>
+      <div>
+        <div class="block-title">${t().sec.skills}</div>
+        <div class="rows two">${skills}</div>
+        <div class="block-title">${t().sec.proficiencies}</div>
+        ${groups || `<div class="empty-note">—</div>`}
+      </div>
+    </div>
+    <div class="divider" style="margin-top:12px"><i></i></div>
+    <div class="block-title">${t().sec.features}</div>
+    ${features}`;
+
+  // Koppintások: levezetés megnyitása
+  const q = sel => $('statsContent').querySelectorAll(sel);
+  q('[data-ab]').forEach(el => el.onclick = () => {
+    const a = st.abilities[el.dataset.ab];
+    openBreakdown(t().target[a.ability], `${t().abilities[a.ability]} · ${signed(a.modifier)}`, a.score, a.sources, 'Ability');
+  });
+  q('[data-cb]').forEach(el => el.onclick = () => {
+    const c = st.combat[el.dataset.cb];
+    openBreakdown(t().combat[c.key], '', c.value, c.sources, c.key);
+  });
+  q('[data-sv]').forEach(el => el.onclick = () => {
+    const sv = st.savingThrows[el.dataset.sv];
+    openBreakdown(`${t().target[sv.ability]}`, t().sec.saves, signed(sv.value), sv.sources, 'Save');
+  });
+  q('[data-sk]').forEach(el => el.onclick = () => {
+    const sk = st.skills[el.dataset.sk];
+    openBreakdown(skillName(sk.name), `${t().sec.skills} · ${t().target[sk.ability]}`, signed(sk.value), sk.sources, 'Skill');
+  });
+  q('[data-pf]').forEach(el => el.onclick = () => {
+    const p = st.proficiencies[el.dataset.pf];
+    openSources(profName(p), t().profGroups[p.type], p.sources);
+  });
+  q('.feature').forEach(el => el.onclick = () => { el.classList.toggle('open'); syncPagesHeight(); });
+
+  syncPagesHeight();
+}
+
+// Egy levezetés sor felirata: pl. "Ügyesség módosító", "Hegyi törpe · Faj", "Jártasság · Harcos"
+function sourceLabel(s) {
+  switch (s.kind) {
+    case 'AbilityModifier': return { main: `${t().target[s.name]} ${t().src.AbilityModifier}`, sub: '' };
+    case 'Proficiency': return { main: t().src.Proficiency, sub: s.name ?? '' };
+    case 'Base': case 'Expertise': case 'Level': return { main: t().src[s.kind], sub: '' };
+    default: return { main: s.name ?? t().src[s.kind], sub: s.name ? t().src[s.kind] : '' };
+  }
+}
+
+// Az induló értékeket (alap, páncél, faji sebesség) sima számként, a többit +/- jellel írjuk ki
+function sourceValue(s, key) {
+  if (s.type === 'SetTo') return { text: '= ' + s.value, cls: '' };
+  const plain = ['Base', 'Armor', 'Level'].includes(s.kind) || (key === 'Speed' && s.kind === 'Race');
+  if (plain) return { text: String(s.value), cls: '' };
+  return { text: signed(s.value), cls: s.value > 0 ? 'pos' : s.value < 0 ? 'neg' : '' };
+}
+
+function openBreakdown(title, subtitle, total, sources, key) {
+  const lines = sources.map(s => {
+    const l = sourceLabel(s), v = sourceValue(s, key);
+    return `<div class="bd-line ${s.applied ? '' : 'skip'}">
+      <span class="src">${l.main}${l.sub ? `<small>${l.sub}</small>` : ''}</span>
+      <span class="val ${v.cls}">${v.text}</span></div>`;
+  }).join('');
+  showSheet(`
+    <div class="d-head">
+      <div><h3 class="fantasy" style="color:var(--accent-bright)">${title}</h3>${subtitle ? `<div class="d-sub">${subtitle}</div>` : ''}</div>
+      <button class="close" id="closeDetails">✕</button>
+    </div>
+    <div class="bd-list">${lines}
+      <div class="bd-line total"><span>${t().total}</span><span class="bd-total">${total}</span></div>
+    </div>`);
+}
+
+function openSources(title, subtitle, sources) {
+  showSheet(`
+    <div class="d-head">
+      <div><h3 class="fantasy" style="color:var(--accent-bright)">${title}</h3><div class="d-sub">${subtitle}</div></div>
+      <button class="close" id="closeDetails">✕</button>
+    </div>
+    <div class="d-sub" style="margin-top:10px">${t().sourcesOf}</div>
+    <div class="bd-list">${sources.map(r => `<div class="bd-line"><span>${sourceRefText(r)}</span></div>`).join('')}</div>`);
+}
+
+function showSheet(html) {
+  const box = $('details');
+  box.innerHTML = html;
+  box.hidden = false;
+  $('closeDetails').onclick = () => box.hidden = true;
+}
+
+$('toStats').onclick = () => showPage('stats');
+$('toInventory').onclick = () => showPage('inv');
+$('toActions').onclick = () => showPage('actions');
+$('actionsBack').onclick = () => showPage('inv');
+
+// =====================================================================
+// Akciók lap
+// =====================================================================
+let actionsData = null;
+let activeActTab = 'all';
+
+// Általános akciók (minden karakternek megvannak). A szöveg a fordításból jön.
+const BASIC_ACTIONS = [
+  ['Dash', 'Action', 'run'], ['Disengage', 'Action', 'disengage'], ['Dodge', 'Action', 'dodge'], ['Help', 'Action', 'help'],
+  ['Hide', 'Action', 'hide'], ['Search', 'Action', 'search'], ['Ready', 'Action', 'ready'], ['UseObject', 'Action', 'hand'],
+  ['Shove', 'Action', 'shove'], ['Grapple', 'Action', 'grapple'], ['Throw', 'Action', 'throw']
+];
+
+const COST_COLOR = { Action: '#43c45a', BonusAction: '#f0a030', Reaction: '#b06cff', Free: '#e8e2d6', Special: '#8a8a8a' };
+const DAMAGE_COLOR = { Fire: '#ff8a3c', Cold: '#7fd3ff', Force: '#c48bff', Lightning: '#ffe066', Radiant: '#fff3a0',
+  Necrotic: '#8fd18f', Poison: '#7bd96b', Thunder: '#9fb4ff', Acid: '#b8f060', Psychic: '#ff8ad8' };
+
+// Az akció költségének kis jele a cella sarkában: zöld kör, narancs háromszög, lila rombusz, fehér csillag
+function costMark(cost, cls = 'cost') {
+  const c = COST_COLOR[cost];
+  const shape = {
+    Action: `<circle cx="6" cy="6" r="5" fill="${c}"/>`,
+    BonusAction: `<polygon points="6,0.5 11.5,11 0.5,11" fill="${c}"/>`,
+    Reaction: `<polygon points="6,0 12,6 6,12 0,6" fill="${c}"/>`,
+    Free: `<polygon points="6,0 7.6,4.2 12,4.4 8.5,7.2 9.7,11.6 6,9 2.3,11.6 3.5,7.2 0,4.4 4.4,4.2" fill="${c}"/>`,
+    Special: `<rect x="1" y="1" width="10" height="10" rx="2" fill="${c}"/>`
+  }[cost];
+  return `<svg class="${cls}" viewBox="0 0 12 12">${shape}</svg>`;
+}
+
+async function loadActions() {
+  try {
+    actionsData = await api(`/api/characters/${$('characterSelect').value}/actions`);
+    renderActions();
+  } catch (e) { toast(e.message, true); }
+}
+
+const diceText = d => {
+  if (!d) return '';
+  const dice = d.count > 0 ? `${d.count}d${d.sides}` : '';
+  const bonus = d.bonus ? (dice ? ` ${d.bonus > 0 ? '+' : '−'} ${Math.abs(d.bonus)}` : String(d.bonus)) : '';
+  return `${dice}${bonus}${d.type ? ' ' + t().damage[d.type] : ''}`;
+};
+
+// Az akciók egységes listája: a szerverről jövők + az általános akciók
+function allActions() {
+  const a = actionsData;
+  const basics = BASIC_ACTIONS.map(([key, cost, icon]) => ({
+    kind: 'Basic', basicKey: key, name: t().basic[key][0], icon, rarity: 'Common', cost,
+    description: t().basic[key][1], ammoOptions: []
+  }));
+  return a.actions.map(x => x.kind === 'Unarmed'
+    ? { ...x, name: t().unarmed, description: t().unarmedDesc } : x).concat(basics);
+}
+
+function tabOf(x) {
+  return { Weapon: 'attack', Unarmed: 'attack', Spell: 'spell', Feature: 'feature', Item: 'item', Basic: 'basic' }[x.kind];
+}
+
+// Használható-e most: van-e még rá action / bonus action / reaction, slot, használat, darab
+function canUse(x) {
+  const e = actionsData.economy;
+  if (x.cost === 'Action' && e.actionUsed) return false;
+  if (x.cost === 'BonusAction' && e.bonusActionUsed) return false;
+  if (x.cost === 'Reaction' && e.reactionUsed) return false;
+  if (x.kind === 'Spell' && x.spellLevel > 0) return availableSlots(x.spellLevel).length > 0;
+  if (x.resourceKey) {
+    const r = actionsData.resources.find(r => r.key === x.resourceKey);
+    return !r || r.used < r.max;
+  }
+  return true;
+}
+
+// Azok a slotok, amikből a spell varázsolható (legalább a spell szintje, és van még belőle)
+function availableSlots(level) {
+  return actionsData.resources.filter(r => (r.kind === 'SpellSlot' || r.kind === 'PactSlot')
+    && r.slotLevel >= level && r.used < r.max);
+}
+
+function actionIcon(x) {
+  if (x.kind === 'Spell') return { name: 'spark', color: DAMAGE_COLOR[x.damage?.type] ?? 'var(--accent-bright)' };
+  if (x.kind === 'Feature') return { name: 'star', color: 'var(--accent-bright)' };
+  if (x.kind === 'Weapon') {
+    const fake = { icon: x.icon, weapon: { isRanged: x.hand === 'RangedMainHand' || x.hand === 'RangedOffHand' } };
+    return { name: iconFor(fake), color: RARITY_COLOR[x.rarity] };
+  }
+  return { name: x.icon && ICONS[x.icon] ? x.icon : 'hand', color: RARITY_COLOR[x.rarity] ?? '#d0d0d0' };
+}
+
+function hpOrb(a) {
+  // Bal fél: HP "folyadék" (Diablo-szerű), jobb fél: 3 sikeres (fehér) és 3 sikertelen (fekete) halálmentő a kör mentén
+  const R = 66, C = 75;
+  const pct = Math.max(0, Math.min(1, a.currentHitPoints / a.maxHitPoints));
+  const top = C + R - pct * 2 * R;
+  const star = (x, y, filled, white, idx, kind) => {
+    const pts = [];
+    for (let i = 0; i < 10; i++) {
+      const r = i % 2 ? 4 : 9.5, ang = -Math.PI / 2 + i * Math.PI / 5;
+      pts.push(`${(x + r * Math.cos(ang)).toFixed(1)},${(y + r * Math.sin(ang)).toFixed(1)}`);
+    }
+    // sikeres: fehér; sikertelen: fekete, piros kerettel és izzással (hogy a sötét háttéren is látszódjon)
+    const fill = filled ? (white ? '#f4f1ea' : '#050505') : 'transparent';
+    const stroke = white ? '#f4f1ea' : '#ff4d4d';
+    return `<polygon class="star" data-kind="${kind}" data-idx="${idx}" points="${pts.join(' ')}"
+              fill="${fill}" stroke="${stroke}" stroke-width="${filled ? 1.8 : 1.2}" opacity="${filled ? 1 : .35}"
+              ${filled && !white ? 'style="filter: drop-shadow(0 0 3px #ff3b3b)"' : ''}/>`;
+  };
+  const stars = [];
+  [-62, -38, -14].forEach((deg, i) => {
+    const r = R - 16, rad = deg * Math.PI / 180;
+    stars.push(star(C + r * Math.cos(rad), C + r * Math.sin(rad), a.deathSaveSuccesses > i, true, i + 1, 's'));
+  });
+  [14, 38, 62].forEach((deg, i) => {
+    const r = R - 16, rad = deg * Math.PI / 180;
+    stars.push(star(C + r * Math.cos(rad), C + r * Math.sin(rad), a.deathSaveFailures > i, false, i + 1, 'f'));
+  });
+  return `
+  <svg class="orb" viewBox="0 0 150 150">
+    <defs>
+      <clipPath id="orbClip"><circle cx="${C}" cy="${C}" r="${R}"/></clipPath>
+      <linearGradient id="hpLiquid" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff5a5a"/><stop offset="1" stop-color="#6e0f12"/></linearGradient>
+      <radialGradient id="orbGlass" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#ffffff40"/><stop offset=".45" stop-color="#ffffff08"/><stop offset="1" stop-color="#0000"/></radialGradient>
+    </defs>
+    <circle cx="${C}" cy="${C}" r="${R + 5}" fill="#0a0a0c" style="stroke:var(--accent)" stroke-width="2"/>
+    <g clip-path="url(#orbClip)">
+      <rect x="0" y="0" width="150" height="150" fill="hsl(var(--h) var(--sb) 7%)"/>
+      <rect class="hp-half" x="0" y="${top.toFixed(1)}" width="${C}" height="${(C + R - top + 1).toFixed(1)}" fill="url(#hpLiquid)"/>
+      <rect class="hp-half" x="0" y="0" width="${C}" height="150" fill="transparent"/>
+      <line x1="${C}" y1="0" x2="${C}" y2="150" style="stroke:var(--accent)" stroke-width="1.5"/>
+      <circle cx="${C}" cy="${C}" r="${R}" fill="url(#orbGlass)" pointer-events="none"/>
+    </g>
+    <text class="hp-half" x="${C - 33}" y="${C + 2}" text-anchor="middle" font-size="22" font-weight="700">${a.currentHitPoints}</text>
+    <text class="hp-half" x="${C - 33}" y="${C + 20}" text-anchor="middle" font-size="11" opacity=".85">/ ${a.maxHitPoints}</text>
+    ${a.temporaryHitPoints ? `<text x="${C - 33}" y="${C - 22}" text-anchor="middle" font-size="11" fill="#8fd3ff">+${a.temporaryHitPoints}</text>` : ''}
+    ${stars.join('')}
+  </svg>`;
+}
+
+function renderActions() {
+  const a = actionsData;
+  if (!a) return;
+  const e = a.economy;
+
+  const eco = (cost, used) => `<span class="eco ${used ? 'used' : ''}">${costMark(cost, '')}${t().cost[cost]}</span>`;
+
+  // Erőforrások: spellslotok (kék rombusz), pact (lila), képességek (narancs kör)
+  const resources = a.resources.map(r => {
+    const label = r.kind === 'SpellSlot' ? t().resSlot(r.slotLevel) : r.kind === 'PactSlot' ? t().resPact(r.slotLevel) : r.name;
+    const color = r.kind === 'SpellSlot' ? '#4da3ff' : r.kind === 'PactSlot' ? '#b06cff' : '#f0a030';
+    const pips = Array.from({ length: r.max }, (_, i) =>
+      `<span class="pip ${r.kind === 'Feature' ? 'round' : ''} ${i < r.max - r.used ? 'full' : ''}" style="--pip:${color}"></span>`).join('');
+    return `<div class="res-row"><span class="rl" title="${label}">${label}</span><span class="pips">${pips}</span></div>`;
+  }).join('');
+
+  const list = allActions().filter(x => activeActTab === 'all' || tabOf(x) === activeActTab);
+  const cells = list.map((x, i) => {
+    const ic = actionIcon(x);
+    const lvl = x.kind === 'Spell' ? `<span class="lvl">${x.spellLevel === 0 ? '∞' : x.spellLevel}</span>`
+              : x.quantity > 1 ? `<span class="lvl">x${x.quantity}</span>` : '';
+    return `<div class="cell r-${x.rarity} ${canUse(x) ? '' : 'unavailable'}" data-act="${i}" style="color:${ic.color}">
+              ${costMark(x.cost)}${lvl}${svg(ic.name, 'class="ic"')}<span class="name">${x.name}</span></div>`;
+  }).join('');
+
+  $('actionsContent').innerHTML = `
+    <div class="act-top">
+      ${hpOrb(a)}
+      <div class="act-side">
+        <div class="economy">${eco('Action', e.actionUsed)}${eco('BonusAction', e.bonusActionUsed)}${eco('Reaction', e.reactionUsed)}</div>
+        <div class="speed-note">${t().speed}: ${a.speed} ${t().ft}</div>
+        <div class="act-buttons">
+          <button class="small-btn" id="endTurnBtn">⟳ ${t().endTurn}</button>
+          <button class="small-btn" id="restBtn">☾ ${t().rest}</button>
+        </div>
+      </div>
+    </div>
+    ${resources ? `<div class="resources">${resources}</div>` : ''}
+    <div class="divider" style="margin-top:12px"><i></i></div>
+    <div class="bag-bar"><div class="tabs">${Object.entries(t().actTabs).map(([k, v]) =>
+      `<button class="tab ${k === activeActTab ? 'active' : ''}" data-acttab="${k}">${v}</button>`).join('')}</div></div>
+    <div id="actGrid">${cells}</div>`;
+
+  // Események
+  const box = $('actionsContent');
+  box.querySelectorAll('[data-acttab]').forEach(el => el.onclick = () => { activeActTab = el.dataset.acttab; renderActions(); });
+  box.querySelectorAll('[data-act]').forEach(el => el.onclick = () => openAction(list[el.dataset.act]));
+  box.querySelectorAll('.hp-half').forEach(el => el.onclick = openHitPoints);
+  box.querySelectorAll('.star').forEach(el => el.onclick = () => toggleDeathSave(el.dataset.kind, Number(el.dataset.idx)));
+  $('endTurnBtn').onclick = () => post('turn/end');
+  $('restBtn').onclick = openRest;
+  syncPagesHeight();
+}
+
+// POST egy karakter végpontra, utána újratöltjük az akciókat
+async function post(path, body) {
+  await api(`/api/characters/${$('characterSelect').value}/${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: body ? JSON.stringify(body) : undefined
+  });
+  await loadActions();
+}
+
+async function toggleDeathSave(kind, idx) {
+  const a = actionsData;
+  let s = a.deathSaveSuccesses, f = a.deathSaveFailures;
+  // Ugyanarra a csillagra koppintva visszavonja, különben addig tölti fel
+  if (kind === 's') s = s >= idx ? idx - 1 : idx;
+  else f = f >= idx ? idx - 1 : idx;
+  try { await post('death-saves', { successes: s, failures: f }); } catch (e) { toast(e.message, true); }
+}
+
+function openHitPoints() {
+  const a = actionsData;
+  showSheet(`
+    <div class="d-head">
+      <div><h3 class="fantasy" style="color:var(--accent-bright)">${t().hpTitle}</h3>
+        <div class="d-sub">${a.currentHitPoints} / ${a.maxHitPoints}${a.temporaryHitPoints ? ` · +${a.temporaryHitPoints} ${t().temp}` : ''}</div></div>
+      <button class="close" id="closeDetails">✕</button>
+    </div>
+    <input class="num-input" id="hpAmount" type="number" inputmode="numeric" min="0" placeholder="${t().amount}">
+    <div class="btn-row">
+      <button class="btn red" data-mode="Damage">${t().damageBtn}</button>
+      <button class="btn green" data-mode="Heal">${t().healBtn}</button>
+      <button class="btn secondary" data-mode="Temp">${t().tempBtn}</button>
+    </div>`);
+  $('hpAmount').focus();
+  $('details').querySelectorAll('[data-mode]').forEach(b => b.onclick = async () => {
+    const amount = Number($('hpAmount').value);
+    if (!amount || amount < 0) return;
+    try { await post('hp', { mode: b.dataset.mode, amount }); $('details').hidden = true; } catch (e) { toast(e.message, true); }
+  });
+}
+
+function openRest() {
+  showSheet(`
+    <div class="d-head">
+      <h3 class="fantasy" style="color:var(--accent-bright)">${t().rest}</h3>
+      <button class="close" id="closeDetails">✕</button>
+    </div>
+    <p class="d-desc">${t().shortRestDesc}</p>
+    <button class="btn secondary" id="shortRestBtn">${t().shortRest}</button>
+    <p class="d-desc">${t().longRestDesc}</p>
+    <button class="btn" id="longRestBtn">${t().longRest}</button>`);
+  const rest = type => async () => {
+    try { await post('rest', { type }); $('details').hidden = true; toast(type === 'Short' ? t().shortRest : t().longRest); }
+    catch (e) { toast(e.message, true); }
+  };
+  $('shortRestBtn').onclick = rest('Short');
+  $('longRestBtn').onclick = rest('Long');
+}
+
+function openAction(x) {
+  const ic = actionIcon(x);
+  const props = [];
+  if (x.rangeNormal) props.push(t().rangeFt(x.rangeNormal, x.rangeLong));
+  else if (x.kind === 'Spell') props.push(t().rangeSelf);
+  if (x.areaRadiusFeet) props.push(t().areaFt(x.areaRadiusFeet));
+  if (x.concentration) props.push(t().concentration);
+
+  const stats = [];
+  if (x.attackBonus != null) stats.push(t().hit(signed(x.attackBonus)));
+  if (x.saveDc != null) stats.push(t().saveDc(t().target[x.saveAbility], x.saveDc));
+  if (x.damage) stats.push(diceText(x.damage));
+  if (x.heal) stats.push('♥ ' + diceText(x.heal));
+
+  const subtitle = [t().cost[x.cost], x.kind === 'Spell' ? (x.spellLevel === 0 ? t().cantrip : t().spellLvl(x.spellLevel)) : null,
+                    x.quantity ? `${x.quantity} db` : null].filter(Boolean).join(' • ');
+
+  // Választók: spellslot (upcast), lőszer, gyógyítás dobott értéke
+  let selectedSlot = null, selectedAmmo = null;
+  let options = '';
+  if (x.kind === 'Spell' && x.spellLevel > 0) {
+    const slots = availableSlots(x.spellLevel);
+    selectedSlot = slots[0]?.key ?? null;
+    options += `<div class="d-sub" style="margin-top:10px">${t().slotTitle}</div><div class="opt-row">${slots.map((r, i) =>
+      `<button class="opt ${i === 0 ? 'active' : ''}" data-slot="${r.key}">${r.kind === 'PactSlot' ? t().resPact(r.slotLevel) : t().resSlot(r.slotLevel)} (${r.max - r.used})</button>`).join('')}</div>`;
+  }
+  if (x.ammoOptions?.length) {
+    options += `<div class="d-sub" style="margin-top:10px">${t().ammoTitle}</div><div class="opt-row">
+      <button class="opt active" data-ammo="">${t().basicAmmo}</button>
+      ${x.ammoOptions.map(o => `<button class="opt" data-ammo="${o.itemId}" style="color:${RARITY_COLOR[o.rarity]}">${o.name} ×${o.quantity}${o.extraDamage ? ` (+${diceText(o.extraDamage)})` : ''}</button>`).join('')}</div>`;
+  }
+  if (x.heal) options += `<input class="num-input" id="healAmount" type="number" inputmode="numeric" min="0" placeholder="${t().rolledHeal}">`;
+
+  showSheet(`
+    <div class="d-head">
+      <div class="d-title">
+        <div class="cell d-icon r-${x.rarity}" style="color:${ic.color}">${svg(ic.name)}</div>
+        <div><h3 class="fantasy" style="color:${ic.color}">${x.name}</h3><div class="d-sub">${costMark(x.cost, '')} ${subtitle}</div></div>
+      </div>
+      <button class="close" id="closeDetails">✕</button>
+    </div>
+    ${stats.length ? `<div class="d-stat"><b>${stats.join(' · ')}</b></div>` : ''}
+    ${props.length ? `<div class="props">${props.map(p => `<span>${p}</span>`).join('')}</div>` : ''}
+    ${x.description ? `<p class="d-desc">${x.description}</p>` : ''}
+    ${options}
+    <div class="d-actions"><button class="btn" id="useBtn" ${canUse(x) ? '' : 'disabled'}>${t().use}</button></div>`);
+
+  const box = $('details');
+  box.querySelectorAll('[data-slot]').forEach(b => b.onclick = () => {
+    selectedSlot = b.dataset.slot;
+    box.querySelectorAll('[data-slot]').forEach(o => o.classList.toggle('active', o === b));
+  });
+  box.querySelectorAll('[data-ammo]').forEach(b => b.onclick = () => {
+    selectedAmmo = b.dataset.ammo ? Number(b.dataset.ammo) : null;
+    box.querySelectorAll('[data-ammo]').forEach(o => o.classList.toggle('active', o === b));
+  });
+  $('useBtn').onclick = async () => {
+    const body = {
+      kind: x.kind, refId: x.refId ?? null,
+      cost: x.kind === 'Basic' ? x.cost : null,
+      slotKey: selectedSlot, ammoItemId: selectedAmmo,
+      amount: $('healAmount') ? Number($('healAmount').value) || null : null
+    };
+    try {
+      await post('actions/use', body);
+      box.hidden = true;
+      toast(t().usedToast(x.name));
+    } catch (e) { toast(e.message, true); }
+  };
+}
+
+// ---------- Fejléc gombok ----------
+$('settingsBtn').onclick = e => { e.stopPropagation(); $('settings').hidden = !$('settings').hidden; };
+$('settings').onclick = e => e.stopPropagation();
+document.addEventListener('click', () => $('settings').hidden = true);
+
+document.querySelectorAll('.lang-switch button').forEach(b => b.onclick = () => {
+  lang = b.dataset.lang;
+  store.set('lang', lang);
+  render();
+  // A nevek a szerverről jönnek a kért nyelven, ezért újra le kell kérni (villogás nélkül)
+  if (sheet) { previousSheet = null; sheet = null; loadSheet(); }
+  reloadCurrentPage();
+});
+
+const savedTheme = store.get('theme', '215');
+$('themeSlider').value = savedTheme;
+applyTheme(savedTheme);
+$('themeSlider').oninput = e => { applyTheme(e.target.value); store.set('theme', e.target.value); };
+
+$('sortBtn').onclick = () => { sortBy = sortBy === 'name' ? 'rarity' : 'name'; render(); };
+$('characterSelect').onchange = () => { previousSheet = null; sheet = null; selectedItemId = null; loadSheet(); reloadCurrentPage(); };
+
+// ---------- Indítás ----------
+renderStaticTexts();
+loadCharacters().catch(() => toast(t().apiDown, true));
+</script>
+</body>
+</html>
