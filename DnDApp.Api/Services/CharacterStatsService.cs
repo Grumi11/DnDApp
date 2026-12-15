@@ -292,10 +292,11 @@ namespace DnDApp.Api.Services
             return new ValueStatDto(key, list.Where(s => s.Applied).Sum(s => s.Value), list);
         }
 
-        private static ItemDto ToDto(Item item, string language)
+        public static ItemDto ToDto(Item item, string language)
         {
             var weapon = item is Weapon w
-                ? new WeaponInfoDto(w.Category, w.DamageDiceCount, w.DamageDiceSides, w.DamageType, w.IsRanged, w.Properties, w.AmmunitionType)
+                ? new WeaponInfoDto(w.Category, w.DamageDiceCount, w.DamageDiceSides, w.DamageType, w.IsRanged, w.Properties, w.AmmunitionType,
+                    w.RangeNormal, w.RangeLong)
                 : null;
 
             var armor = item is Armor a
@@ -303,7 +304,7 @@ namespace DnDApp.Api.Services
                 : null;
 
             var ammunition = item is Ammunition am
-                ? new AmmunitionInfoDto(am.AmmunitionType, am.ExtraDamageDiceCount, am.ExtraDamageDiceSides, am.ExtraDamageType)
+                ? new AmmunitionInfoDto(am.AmmunitionType)
                 : null;
 
             string kind = item switch { Weapon => "Weapon", Armor => "Armor", Ammunition => "Ammunition", _ => "Item" };
@@ -312,7 +313,13 @@ namespace DnDApp.Api.Services
                 item.Id, item.Name.Get(language), kind, item.Icon, item.WearSlot, item.EquippedSlot, EquipmentRules.AllowedSlots(item), item.Rarity,
                 item.Description.Get(language), item.Weight, item.Quantity, item.ValueInCopper, item.IsHomeBrew,
                 weapon, armor, ammunition,
-                item.Modifiers.Select(m => new ModifierDto(m.Target, m.Type, m.Value)).ToList());
+                item.Modifiers.Select(m => new ModifierDto(m.Target, m.Type, m.Value)).ToList(),
+                DamageBonusDtos(item.DamageBonuses),
+                item.Spells.Select(sp => new ItemSpellInfoDto(sp.Id, sp.SpellId, sp.Spell.Name.Get(language), sp.Spell.Level,
+                    sp.MaxCharges, sp.ChargesUsed)).ToList());
         }
+
+        public static List<DiceDto> DamageBonusDtos(IEnumerable<DamageBonusBase> bonuses) =>
+            bonuses.Select(b => new DiceDto(b.DiceCount, b.DiceSides, 0, b.DamageType)).ToList();
     }
 }

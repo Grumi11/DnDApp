@@ -49,12 +49,16 @@ namespace DnDApp.Api.Data
         public DbSet<Ammunition> Ammunition => Set<Ammunition>();
         public DbSet<Consumable> Consumables => Set<Consumable>();
         public DbSet<ItemModifier> ItemModifiers => Set<ItemModifier>();
+        public DbSet<ItemDamageBonus> ItemDamageBonuses => Set<ItemDamageBonus>();
+        public DbSet<ItemSpell> ItemSpells => Set<ItemSpell>();
         public DbSet<ItemTemplate> ItemTemplates => Set<ItemTemplate>();
         public DbSet<WeaponTemplate> WeaponTemplates => Set<WeaponTemplate>();
         public DbSet<ArmorTemplate> ArmorTemplates => Set<ArmorTemplate>();
         public DbSet<AmmunitionTemplate> AmmunitionTemplates => Set<AmmunitionTemplate>();
         public DbSet<ConsumableTemplate> ConsumableTemplates => Set<ConsumableTemplate>();
         public DbSet<ItemTemplateModifier> ItemTemplateModifiers => Set<ItemTemplateModifier>();
+        public DbSet<ItemTemplateDamageBonus> ItemTemplateDamageBonuses => Set<ItemTemplateDamageBonus>();
+        public DbSet<ItemTemplateSpell> ItemTemplateSpells => Set<ItemTemplateSpell>();
 
         // NPC
         public DbSet<CreatureTemplate> CreatureTemplates => Set<CreatureTemplate>();

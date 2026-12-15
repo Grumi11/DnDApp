@@ -28,5 +28,8 @@ namespace DnDApp.Api.Model
 
         // Bónuszok, amiket a tárgy ad (pl. +1 STR, +1 AC)
         public List<ItemTemplateModifier> Modifiers { get; set; } = new();
+
+        public List<ItemTemplateDamageBonus> DamageBonuses { get; set; } = new();
+        public List<ItemTemplateSpell> Spells { get; set; } = new();
     }
 }

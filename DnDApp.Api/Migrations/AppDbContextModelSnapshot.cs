@@ -552,6 +552,33 @@ namespace DnDApp.Api.Migrations
                     b.UseTptMappingStrategy();
                 });
 
+            modelBuilder.Entity("DnDApp.Api.Model.ItemDamageBonus", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("DamageType")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("DiceCount")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("DiceSides")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ItemId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ItemId");
+
+                    b.ToTable("ItemDamageBonuses");
+                });
+
             modelBuilder.Entity("DnDApp.Api.Model.ItemModifier", b =>
                 {
                     b.Property<int>("Id")
@@ -577,6 +604,35 @@ namespace DnDApp.Api.Migrations
                     b.HasIndex("ItemId");
 
                     b.ToTable("ItemModifiers");
+                });
+
+            modelBuilder.Entity("DnDApp.Api.Model.ItemSpell", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ChargesUsed")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ItemId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("MaxCharges")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("SpellId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ItemId");
+
+                    b.HasIndex("SpellId");
+
+                    b.ToTable("ItemSpells");
                 });
 
             modelBuilder.Entity("DnDApp.Api.Model.ItemTemplate", b =>
@@ -621,6 +677,33 @@ namespace DnDApp.Api.Migrations
                     b.UseTptMappingStrategy();
                 });
 
+            modelBuilder.Entity("DnDApp.Api.Model.ItemTemplateDamageBonus", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("DamageType")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("DiceCount")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("DiceSides")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ItemTemplateId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ItemTemplateId");
+
+                    b.ToTable("ItemTemplateDamageBonuses");
+                });
+
             modelBuilder.Entity("DnDApp.Api.Model.ItemTemplateModifier", b =>
                 {
                     b.Property<int>("Id")
@@ -646,6 +729,32 @@ namespace DnDApp.Api.Migrations
                     b.HasIndex("ItemTemplateId");
 
                     b.ToTable("ItemTemplateModifiers");
+                });
+
+            modelBuilder.Entity("DnDApp.Api.Model.ItemTemplateSpell", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ItemTemplateId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("MaxCharges")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("SpellId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ItemTemplateId");
+
+                    b.HasIndex("SpellId");
+
+                    b.ToTable("ItemTemplateSpells");
                 });
 
             modelBuilder.Entity("DnDApp.Api.Model.Npc", b =>
@@ -1184,15 +1293,6 @@ namespace DnDApp.Api.Migrations
                     b.Property<int>("AmmunitionType")
                         .HasColumnType("integer");
 
-                    b.Property<int?>("ExtraDamageDiceCount")
-                        .HasColumnType("integer");
-
-                    b.Property<int?>("ExtraDamageDiceSides")
-                        .HasColumnType("integer");
-
-                    b.Property<int?>("ExtraDamageType")
-                        .HasColumnType("integer");
-
                     b.ToTable("Ammunition");
                 });
 
@@ -1276,15 +1376,6 @@ namespace DnDApp.Api.Migrations
                     b.HasBaseType("DnDApp.Api.Model.ItemTemplate");
 
                     b.Property<int>("AmmunitionType")
-                        .HasColumnType("integer");
-
-                    b.Property<int?>("ExtraDamageDiceCount")
-                        .HasColumnType("integer");
-
-                    b.Property<int?>("ExtraDamageDiceSides")
-                        .HasColumnType("integer");
-
-                    b.Property<int?>("ExtraDamageType")
                         .HasColumnType("integer");
 
                     b.ToTable("AmmunitionTemplates");
@@ -1587,6 +1678,17 @@ namespace DnDApp.Api.Migrations
                     b.Navigation("Inventory");
                 });
 
+            modelBuilder.Entity("DnDApp.Api.Model.ItemDamageBonus", b =>
+                {
+                    b.HasOne("DnDApp.Api.Model.Item", "Item")
+                        .WithMany("DamageBonuses")
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Item");
+                });
+
             modelBuilder.Entity("DnDApp.Api.Model.ItemModifier", b =>
                 {
                     b.HasOne("DnDApp.Api.Model.Item", "Item")
@@ -1598,6 +1700,36 @@ namespace DnDApp.Api.Migrations
                     b.Navigation("Item");
                 });
 
+            modelBuilder.Entity("DnDApp.Api.Model.ItemSpell", b =>
+                {
+                    b.HasOne("DnDApp.Api.Model.Item", "Item")
+                        .WithMany("Spells")
+                        .HasForeignKey("ItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("DnDApp.Api.Model.Spell", "Spell")
+                        .WithMany()
+                        .HasForeignKey("SpellId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Item");
+
+                    b.Navigation("Spell");
+                });
+
+            modelBuilder.Entity("DnDApp.Api.Model.ItemTemplateDamageBonus", b =>
+                {
+                    b.HasOne("DnDApp.Api.Model.ItemTemplate", "ItemTemplate")
+                        .WithMany("DamageBonuses")
+                        .HasForeignKey("ItemTemplateId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("ItemTemplate");
+                });
+
             modelBuilder.Entity("DnDApp.Api.Model.ItemTemplateModifier", b =>
                 {
                     b.HasOne("DnDApp.Api.Model.ItemTemplate", "ItemTemplate")
@@ -1607,6 +1739,25 @@ namespace DnDApp.Api.Migrations
                         .IsRequired();
 
                     b.Navigation("ItemTemplate");
+                });
+
+            modelBuilder.Entity("DnDApp.Api.Model.ItemTemplateSpell", b =>
+                {
+                    b.HasOne("DnDApp.Api.Model.ItemTemplate", "ItemTemplate")
+                        .WithMany("Spells")
+                        .HasForeignKey("ItemTemplateId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("DnDApp.Api.Model.Spell", "Spell")
+                        .WithMany()
+                        .HasForeignKey("SpellId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("ItemTemplate");
+
+                    b.Navigation("Spell");
                 });
 
             modelBuilder.Entity("DnDApp.Api.Model.Npc", b =>
@@ -1883,12 +2034,20 @@ namespace DnDApp.Api.Migrations
 
             modelBuilder.Entity("DnDApp.Api.Model.Item", b =>
                 {
+                    b.Navigation("DamageBonuses");
+
                     b.Navigation("Modifiers");
+
+                    b.Navigation("Spells");
                 });
 
             modelBuilder.Entity("DnDApp.Api.Model.ItemTemplate", b =>
                 {
+                    b.Navigation("DamageBonuses");
+
                     b.Navigation("Modifiers");
+
+                    b.Navigation("Spells");
                 });
 
             modelBuilder.Entity("DnDApp.Api.Model.Npc", b =>

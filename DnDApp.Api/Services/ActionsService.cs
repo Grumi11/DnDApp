@@ -81,9 +81,7 @@ namespace DnDApp.Api.Services
                     : c.Inventory.Items.OfType<Ammunition>()
                         .Where(a => a.AmmunitionType == w.AmmunitionType && a.Quantity > 0)
                         .Select(a => new AmmoOptionDto(a.Id, a.Name.Get(language), a.Quantity,
-                            a.ExtraDamageDiceCount is int n && a.ExtraDamageDiceSides is int s
-                                ? new DiceDto(n, s, 0, a.ExtraDamageType) : null,
-                            a.Icon, a.Rarity))
+                            CharacterStatsService.DamageBonusDtos(a.DamageBonuses), a.Icon, a.Rarity))
                         .ToList();
 
                 actions.Add(new ActionEntryDto(
@@ -91,7 +89,8 @@ namespace DnDApp.Api.Services
                     offHand ? ActionCost.BonusAction : ActionCost.Action, hand,
                     rangeNormal, rangeLong, attackBonus, null, null,
                     new DiceDto(w.DamageDiceCount, w.DamageDiceSides, damageBonus, w.DamageType), null,
-                    null, null, false, null, null, ammo, w.Description.Get(language)));
+                    null, null, false, null, null, ammo, w.Description.Get(language),
+                    CharacterStatsService.DamageBonusDtos(w.DamageBonuses)));
             }
 
             // --- Fegyvertelen ütés: 1 + STR zúzó, mindenki jártas benne ---
@@ -105,30 +104,21 @@ namespace DnDApp.Api.Services
             foreach (var cs in c.Spells.Where(cs => cs.Spell.Level == 0 || cs.IsPrepared || cs.IsAlwaysPrepared)
                                        .OrderBy(cs => cs.Spell.Level))
             {
-                var spell = cs.Spell;
                 int mod = Mod(CastingAbility(c, cs, sheet.Abilities));
-                int diceMultiplier = spell.ScalesWithCharacterLevel ? CantripMultiplier(c.TotalLevel) : 1;
+                actions.Add(SpellEntry("Spell", cs.Spell.Id, cs.Spell, cs.Spell.Name.Get(language), mod, pb, c.TotalLevel, null, language));
+            }
 
-                var damage = spell.DamageDiceCount is int dc && spell.DamageDiceSides is int ds
-                    ? new DiceDto(dc * diceMultiplier, ds, spell.DamageBonus ?? 0, spell.DamageType) : null;
-                // Gyógyító spelleknél (pl. Cure Wounds) a varázsló módosító is hozzáadódik
-                var heal = spell.HealDiceCount is int hc && spell.HealDiceSides is int hs
-                    ? new DiceDto(hc, hs, mod, null) : null;
-
-                int? range = spell.RangeType switch
+            // --- Tárgyak varázslatai (felvett tárgyakról, pl. egy bot Fireballja) ---
+            // A viselő varázsló ability-jével (ha nincs varázsló class-a, az INT / WIS / CHA közül a legjobbal)
+            int itemCastingMod = Mod(ItemCastingAbility(c, sheet.Abilities));
+            foreach (var item in equipped)
+            {
+                foreach (var itemSpell in item.Spells.OrderBy(sp => sp.Spell.Level))
                 {
-                    RangeType.Feet => spell.RangeInFeet,
-                    RangeType.Touch => 5,
-                    _ => null
-                };
-
-                actions.Add(new ActionEntryDto(
-                    "Spell", spell.Id, spell.Name.Get(language), null, Rarity.Common, spell.CastingCost, null,
-                    range, null,
-                    spell.IsSpellAttack ? pb + mod : null,
-                    spell.SaveAbility != null ? 8 + pb + mod : null, spell.SaveAbility,
-                    damage, heal, spell.Level, spell.AreaRadiusFeet, spell.RequiresConcentration,
-                    null, null, new List<AmmoOptionDto>(), spell.Description.Get(language)));
+                    string name = $"{itemSpell.Spell.Name.Get(language)} ({item.Name.Get(language)})";
+                    actions.Add(SpellEntry("ItemSpell", itemSpell.Id, itemSpell.Spell, name, itemCastingMod, pb, c.TotalLevel,
+                        itemSpell.MaxCharges != null ? ItemSpellKey(itemSpell) : null, language));
+                }
             }
 
             // --- Képességek, amik akcióként használhatók (pl. Second Wind, Action Surge) ---
@@ -185,6 +175,17 @@ namespace DnDApp.Api.Services
                     f.UsesPerRest!.Value, Used(FeatureKey(f)), f.Recharge ?? RechargeType.LongRest));
             }
 
+            // Felvett tárgyak varázslatainak töltetei (a felhasználás a tárgyon van tárolva)
+            foreach (var item in c.Inventory.Items.Where(i => i.IsEquipped))
+            {
+                foreach (var sp in item.Spells.Where(sp => sp.MaxCharges != null))
+                {
+                    list.Add(new ResourceDto(ItemSpellKey(sp), "ItemCharges",
+                        $"{item.Name.Get(language)}: {sp.Spell.Name.Get(language)}", null,
+                        sp.MaxCharges!.Value, sp.ChargesUsed, RechargeType.LongRest));
+                }
+            }
+
             return list;
         }
 
@@ -196,6 +197,49 @@ namespace DnDApp.Api.Services
                     .Select(cf => cf.Feature)));
 
         private static string FeatureKey(Feature f) => $"feature:{f.Id}";
+
+        // Egy varázslat bejegyzés az akciók listájába (a saját spellekhez és a tárgyak varázslataihoz is)
+        private static ActionEntryDto SpellEntry(string kind, int refId, Spell spell, string name, int castingMod,
+            int proficiencyBonus, int characterLevel, string? resourceKey, string language)
+        {
+            int diceMultiplier = spell.ScalesWithCharacterLevel ? CantripMultiplier(characterLevel) : 1;
+
+            var damage = spell.DamageDiceCount is int dc && spell.DamageDiceSides is int ds
+                ? new DiceDto(dc * diceMultiplier, ds, spell.DamageBonus ?? 0, spell.DamageType) : null;
+            // Gyógyító spelleknél (pl. Cure Wounds) a varázsló módosító is hozzáadódik
+            var heal = spell.HealDiceCount is int hc && spell.HealDiceSides is int hs
+                ? new DiceDto(hc, hs, castingMod, null) : null;
+
+            int? range = spell.RangeType switch
+            {
+                RangeType.Feet => spell.RangeInFeet,
+                RangeType.Touch => 5,
+                _ => null
+            };
+
+            return new ActionEntryDto(
+                kind, refId, name, null, Rarity.Common, spell.CastingCost, null,
+                range, null,
+                spell.IsSpellAttack ? proficiencyBonus + castingMod : null,
+                spell.SaveAbility != null ? 8 + proficiencyBonus + castingMod : null, spell.SaveAbility,
+                damage, heal, spell.Level, spell.AreaRadiusFeet, spell.RequiresConcentration,
+                resourceKey, null, new List<AmmoOptionDto>(), spell.Description.Get(language));
+        }
+
+        private static string ItemSpellKey(ItemSpell itemSpell) => $"itemspell:{itemSpell.Id}";
+
+        // Tárgy varázslatához: az első varázsló class ability-je, különben az INT / WIS / CHA közül a legjobb
+        private static Ability ItemCastingAbility(Character c, List<AbilityDto> abilities)
+        {
+            var fromClass = c.Classes
+                .Select(cl => cl.SubClass?.SpellcastingAbility ?? cl.Class.SpellcastingAbility)
+                .FirstOrDefault(ability => ability != null);
+            if (fromClass is Ability found) return found;
+
+            return abilities
+                .Where(x => x.Ability is Ability.Intelligence or Ability.Wisdom or Ability.Charisma)
+                .OrderByDescending(x => x.Score).First().Ability;
+        }
 
         // Melyik ability-vel varázsol: a spell class-ának (vagy subclass-ának) beállítása,
         // ha nincs (pl. fajból jön), akkor az INT / WIS / CHA közül a legjobb
@@ -228,6 +272,7 @@ namespace DnDApp.Api.Services
             ActionCost cost;
             string? resourceKey = null;   // ebből fogy egy (spellslot, képesség)
             Item? consumed = null;        // ebből fogy egy darab (gyógyital, különleges lőszer)
+            ItemSpell? chargedSpell = null; // tárgy varázslata, aminek a töltete fogy
             bool heals = false;
 
             switch (request.Kind)
@@ -264,6 +309,34 @@ namespace DnDApp.Api.Services
                     if (spell.Level > 0)
                     {
                         // Melyik slotból: alapból a spell saját szintjéből; magasabból = upcast
+                        string key = request.SlotKey ?? $"slot:{spell.Level}";
+                        var slot = BuildResources(c, "en").FirstOrDefault(r =>
+                            r.Key == key && r.Kind is "SpellSlot" or "PactSlot");
+                        if (slot == null || slot.SlotLevel < spell.Level) return ActionErrors.InvalidSlot;
+                        if (slot.Used >= slot.Max) return ActionErrors.NoResourceLeft;
+                        resourceKey = key;
+                    }
+                    break;
+                }
+
+                case "ItemSpell":
+                {
+                    var itemSpell = c.Inventory.Items.Where(i => i.IsEquipped)
+                        .SelectMany(i => i.Spells).FirstOrDefault(sp => sp.Id == request.RefId);
+                    if (itemSpell == null) return ActionErrors.ActionNotFound;
+                    var spell = itemSpell.Spell;
+                    cost = spell.CastingCost;
+                    heals = spell.HealDiceCount != null;
+
+                    if (itemSpell.MaxCharges is int maxCharges)
+                    {
+                        // Töltetből varázsol: nem kell hozzá spellslot
+                        if (itemSpell.ChargesUsed >= maxCharges) return ActionErrors.NoResourceLeft;
+                        chargedSpell = itemSpell;
+                    }
+                    else if (spell.Level > 0)
+                    {
+                        // Töltet nélkül: a saját spellslotjából
                         string key = request.SlotKey ?? $"slot:{spell.Level}";
                         var slot = BuildResources(c, "en").FirstOrDefault(r =>
                             r.Key == key && r.Kind is "SpellSlot" or "PactSlot");
@@ -319,6 +392,7 @@ namespace DnDApp.Api.Services
             if (cost == ActionCost.Reaction) c.ReactionUsed = true;
 
             if (resourceKey != null) AddUsage(c, resourceKey);
+            if (chargedSpell != null) chargedSpell.ChargesUsed++;
 
             if (consumed != null)
             {
@@ -427,6 +501,10 @@ namespace DnDApp.Api.Services
 
             if (isLong)
             {
+                // A tárgyak töltetei is visszatöltődnek
+                foreach (var sp in c.Inventory.Items.SelectMany(i => i.Spells))
+                    sp.ChargesUsed = 0;
+
                 c.CurrentHitPoints = _stats.BuildSheet(c, "en").MaxHitPoints;
                 c.TemporaryHitPoints = 0;
                 c.DeathSaveSuccesses = 0;

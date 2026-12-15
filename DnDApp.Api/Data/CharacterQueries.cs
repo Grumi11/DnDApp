@@ -19,6 +19,8 @@ namespace DnDApp.Api.Data
                 .Include(c => c.Spells).ThenInclude(cs => cs.Spell)
                 .Include(c => c.ResourceUsages)
                 .Include(c => c.Inventory).ThenInclude(inv => inv.Items).ThenInclude(item => item.Modifiers)
+                .Include(c => c.Inventory).ThenInclude(inv => inv.Items).ThenInclude(item => item.DamageBonuses)
+                .Include(c => c.Inventory).ThenInclude(inv => inv.Items).ThenInclude(item => item.Spells).ThenInclude(s => s.Spell)
                 .AsSplitQuery();
     }
 }

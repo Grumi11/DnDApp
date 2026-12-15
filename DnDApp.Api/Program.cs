@@ -13,6 +13,7 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 builder.Services.AddScoped<CharacterStatsService>();
 builder.Services.AddScoped<InventoryService>();
 builder.Services.AddScoped<ActionsService>();
+builder.Services.AddScoped<ItemGeneratorService>();
 
 // Az enumok szövegként menjenek a JSON-ban ("Body"), ne számként (7)
 builder.Services.AddControllers()

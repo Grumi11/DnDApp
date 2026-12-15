@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DnDApp – DM</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  /* Ugyanaz a téma, mint a játékos oldalon (a színt és a nyelvet is onnan veszi át) */
+  :root {
+    --h: 215; --sa: 55%; --sb: 22%;
+    --accent: hsl(var(--h) var(--sa) 62%); --accent-bright: hsl(var(--h) var(--sa) 78%);
+    --accent-dim: hsl(var(--h) var(--sa) 32%); --accent-soft: hsl(var(--h) var(--sa) 62% / .16);
+    --accent-line: hsl(var(--h) var(--sa) 62% / .35);
+    --bg-app: hsl(var(--h) var(--sb) 4%); --bg-panel: hsl(var(--h) var(--sb) 8%);
+    --bg-raise: hsl(var(--h) var(--sb) 12%); --bg-slot: hsl(var(--h) var(--sb) 10%);
+    --text: #ede6d6; --muted: #949088;
+    --r-uncommon: #2ecc71; --r-rare: #4da3ff; --r-veryrare: #b866ff; --r-legendary: #ff9933; --r-artifact: #e5484d;
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--bg-app); }
+  body { margin: 0; font-family: 'Inter', system-ui, sans-serif; color: var(--text); min-height: 100vh;
+    background: radial-gradient(circle at 50% 0%, hsl(var(--h) var(--sb) 12%) 0%, var(--bg-app) 70%) fixed; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  .fantasy { font-family: 'Cinzel', serif; }
+
+  header { display: flex; align-items: center; gap: 12px; padding: 12px 20px; border-bottom: 1px solid var(--accent-line);
+    background: linear-gradient(180deg, hsl(var(--h) var(--sb) 11%), hsl(var(--h) var(--sb) 8%)); position: sticky; top: 0; z-index: 10; }
+  header h1 { margin: 0; font-size: 18px; color: var(--accent-bright); letter-spacing: .05em; }
+  header .badge { font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 4px; color: var(--accent); background: var(--accent-soft); border: 1px solid var(--accent-line); }
+  header .spacer { flex: 1; }
+  header a { color: var(--accent); font-size: 12px; text-decoration: none; }
+  .lang button { padding: 5px 10px; border-radius: 6px; background: var(--bg-raise); border: 1px solid transparent; cursor: pointer; font-size: 12px; }
+  .lang button.active { border-color: var(--accent); color: var(--accent-bright); }
+
+  main { display: grid; grid-template-columns: 300px minmax(0, 1fr) 380px; gap: 16px; padding: 16px 20px; max-width: 1500px; margin: 0 auto; }
+  @media (max-width: 1150px) { main { grid-template-columns: 280px minmax(0, 1fr); } #rightPanel { grid-column: 1 / -1; } }
+  @media (max-width: 760px) { main { grid-template-columns: 1fr; } }
+  .panel { background: var(--bg-panel); border: 1px solid var(--accent-line); border-radius: 12px; padding: 14px; min-width: 0; }
+  .panel h2 { margin: 0 0 10px; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+
+  /* Sablon lista */
+  .search { width: 100%; padding: 8px 10px; border-radius: 8px; background: #0007; border: 1px solid var(--accent-line); }
+  .tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0; }
+  .tab { font-size: 11px; padding: 5px 9px; border-radius: 6px; border: 1px solid transparent; color: var(--muted); background: none; cursor: pointer; }
+  .tab.active { color: var(--accent-bright); background: var(--accent-soft); border-color: var(--accent-line); font-weight: 600; }
+  #tplList { max-height: calc(100vh - 230px); overflow-y: auto; display: grid; gap: 4px; padding-right: 4px; }
+  .tpl { display: flex; align-items: center; gap: 9px; padding: 6px 8px; border-radius: 8px; cursor: pointer; border: 1px solid transparent; }
+  .tpl:hover { background: var(--bg-raise); }
+  .tpl.active { background: var(--accent-soft); border-color: var(--accent-line); }
+  .tpl svg { width: 22px; height: 22px; flex-shrink: 0; }
+  .tpl .tn { font-size: 13px; font-weight: 600; }
+  .tpl .ts { font-size: 11px; color: var(--muted); }
+
+  /* Szerkesztő */
+  .field { margin-bottom: 12px; }
+  .field > label, .label { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-bottom: 5px; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+  input[type=text], input[type=number], select, textarea { width: 100%; padding: 8px 10px; border-radius: 8px; background: #0007; border: 1px solid var(--accent-line); }
+  textarea { min-height: 60px; resize: vertical; }
+  select option { background: var(--bg-panel); }
+  .seg { display: flex; gap: 6px; }
+  .seg button { flex: 1; padding: 9px 0; border-radius: 8px; background: var(--bg-raise); border: 1px solid var(--accent-line); cursor: pointer; font-weight: 700; }
+  .seg button.active { background: var(--accent-soft); border-color: var(--accent-bright); color: var(--accent-bright); }
+  .mod-row { display: grid; grid-template-columns: 1.6fr 1fr 70px 34px; gap: 6px; margin-bottom: 6px; }
+  .icon-x { border: 0; border-radius: 8px; background: #ffffff10; color: var(--muted); cursor: pointer; }
+  .small-btn { font-size: 12px; padding: 6px 10px; border-radius: 6px; color: var(--accent); background: var(--bg-raise); border: 1px solid var(--accent-line); cursor: pointer; }
+  .check { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
+  .hint { font-size: 11px; color: var(--muted); margin-top: 4px; }
+  .empty { color: var(--muted); font-style: italic; font-size: 13px; }
+
+  /* Előnézet (ugyanaz a stílus, mint a játékos oldalon a tárgy részletei) */
+  .cell { width: 52px; height: 52px; border-radius: 9px; display: grid; place-items: center; flex-shrink: 0;
+    background: radial-gradient(circle at center, hsl(var(--h) var(--sb) 14%) 0%, var(--bg-slot) 100%);
+    border: 1.5px solid var(--accent-line); box-shadow: inset 0 2px 6px #000b; }
+  .cell svg { width: 55%; height: 55%; }
+  .r-Common { border-color: #a0a0a088; }
+  .r-Uncommon { border-color: var(--r-uncommon); background: radial-gradient(circle, #2ecc7133 0%, var(--bg-slot) 80%); }
+  .r-Rare { border-color: var(--r-rare); background: radial-gradient(circle, #4da3ff38 0%, var(--bg-slot) 80%); }
+  .r-VeryRare { border-color: var(--r-veryrare); background: radial-gradient(circle, #b866ff3d 0%, var(--bg-slot) 80%); }
+  .r-Legendary { border-color: var(--r-legendary); background: radial-gradient(circle, #ff99333f 0%, var(--bg-slot) 80%); }
+  .r-Artifact { border-color: var(--r-artifact); background: radial-gradient(circle, #e5484d40 0%, var(--bg-slot) 80%); }
+  .preview { border: 1px solid var(--accent); border-radius: 14px; padding: 14px; background: hsl(var(--h) var(--sb) 7%); box-shadow: 0 10px 30px #000a; }
+  .p-head { display: flex; gap: 12px; align-items: center; }
+  .p-head h3 { margin: 0; font-size: 16px; }
+  .p-sub { font-size: 11px; color: var(--muted); margin-top: 3px; }
+  .p-stat { margin-top: 10px; padding: 7px 10px; border-radius: 8px; background: #0006; border: 1px solid #ffffff0d; display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
+  .p-stat b { color: var(--accent-bright); }
+  .chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+  .chips span { font-size: 11px; padding: 3px 7px; border-radius: 99px; background: var(--bg-raise); border: 1px solid var(--accent-line); }
+  .chips .mod { color: #8fe07a; border-color: #8fe07a55; }
+  .chips .warn { color: #f0a050; border-color: #f0a05055; }
+  .chips .spell { color: #e0a8ff; border-color: #c07bff66; }
+  .p-desc { font-size: 12.5px; line-height: 1.5; color: #d4cec0; margin: 8px 0 0; }
+  .btn { width: 100%; padding: 12px; border-radius: 10px; border: 0; cursor: pointer; font-family: 'Cinzel', serif; font-weight: 700; font-size: 14px;
+    background: linear-gradient(180deg, var(--accent-bright), var(--accent-dim)); color: #0b0c10; margin-top: 12px; }
+  .btn:disabled { opacity: .4; cursor: default; }
+
+  .inv-item { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; background: var(--bg-raise); margin-bottom: 4px; font-size: 13px; }
+  .inv-item svg { width: 18px; height: 18px; flex-shrink: 0; }
+  .inv-item .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .inv-item .eq { font-size: 10px; color: var(--muted); }
+  .inv-item button { border: 0; background: none; color: var(--muted); cursor: pointer; padding: 2px 6px; border-radius: 6px; font-size: 12px; }
+  .inv-item button.confirm { background: #e5484d; color: #fff; }
+
+  #toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 60; pointer-events: none;
+    background: var(--bg-raise); border: 1px solid var(--accent); color: var(--accent-bright); font-size: 13px;
+    padding: 8px 16px; border-radius: 99px; opacity: 0; transition: opacity .2s; }
+  #toast.show { opacity: 1; } #toast.error { border-color: #e5484d; color: #ff9b9b; }
+</style>
+</head>
+<body>
+<header>
+  <h1 class="fantasy">DM</h1>
+  <span class="badge" data-t="title"></span>
+  <span class="spacer"></span>
+  <span class="lang"><button data-lang="hu">HU</button> <button data-lang="en">EN</button></span>
+  <a href="/" data-t="playerView"></a>
+</header>
+
+<main>
+  <section class="panel" id="leftPanel">
+    <h2 data-t="templates"></h2>
+    <input class="search" id="search" type="text">
+    <div class="tabs" id="tplTabs"></div>
+    <div id="tplList"></div>
+  </section>
+
+  <section class="panel" id="editPanel">
+    <h2 data-t="editor"></h2>
+    <div id="editor"><div class="empty" data-t="pickTemplate"></div></div>
+  </section>
+
+  <section class="panel" id="rightPanel">
+    <h2 data-t="preview"></h2>
+    <div id="preview"><div class="empty" data-t="pickTemplate"></div></div>
+
+    <div class="field" style="margin-top:16px">
+      <label data-t="recipient"></label>
+      <select id="recipient"></select>
+    </div>
+    <button class="btn" id="createBtn" disabled></button>
+
+    <h2 style="margin-top:18px" data-t="contents"></h2>
+    <div id="invItems"></div>
+  </section>
+</main>
+<div id="toast"></div>
+
+<script>
+// =====================================================================
+// DM tárgygenerátor (ideiglenes, sima HTML + JS; később React lesz belőle)
+// Sablon kiválasztása → módosítások (enchant, bónuszok, extra sebzés, név) → odaadás egy inventoryba
+// =====================================================================
+
+const I18N = {
+  hu: {
+    title: 'Tárgygenerátor', playerView: 'Játékos nézet →', templates: 'Sablonok', editor: 'Testreszabás', preview: 'Előnézet',
+    pickTemplate: 'Válassz egy sablont a bal oldali listából.', search: 'Keresés...', recipient: 'Kinek adod?', contents: 'Tartalma',
+    create: 'Létrehozás és odaadás', created: n => `Elkészült: ${n}`, deleted: 'Törölve.', confirmDelete: 'Biztos?', empty: 'Üres.',
+    tabs: { all: 'Összes', Weapon: 'Fegyver', Armor: 'Páncél', Ammunition: 'Lőszer', Consumable: 'Ital', Item: 'Egyéb' },
+    kind: { Weapon: 'Fegyver', Armor: 'Páncél', Ammunition: 'Lőszer', Consumable: 'Fogyóeszköz', Item: 'Tárgy' },
+    nameEn: 'Név (angol)', nameHu: 'Név (magyar)', autoName: 'Automatikus név az enchanttal; ha átírod, a tiéd marad.',
+    enchant: 'Enchant', rarity: 'Ritkaság', rarityAuto: r => `Automatikus (${r})`,
+    extraDamage: 'Plusz sebzések találatkor', addDamage: '+ Sebzés hozzáadása', none: '—', modifiers: 'Bónuszok', addModifier: '+ Bónusz hozzáadása',
+    spells: 'Varázslatok a tárgyon', addSpell: '+ Varázslat hozzáadása', charges: 'Töltet', chargesHint: 'Üresen: töltet nélkül, a viselő saját spellslotjából. Számmal: ennyi töltet, hosszú pihenőre visszatöltődik.',
+    chargesShort: n => `${n} töltet`, ownSlots: 'saját slot', cantrip: 'cantrip', allLevels: 'Minden szint', lvl: n => `${n}. szint`, noSpells: 'Még nincs varázslat a katalógusban.',
+    bonus: 'Bónusz (+)', setTo: 'Beállítja (=)', descEn: 'Leírás (angol)', descHu: 'Leírás (magyar)', descHint: 'Üresen hagyva a sablon leírása marad.',
+    quantity: 'Darab', value: 'Ár (arany)', homebrew: 'Homebrew', weightLbl: 'font', gp: 'arany',
+    owner: { Character: 'karakter', Shop: 'bolt', Chest: 'láda' },
+    rarityName: { Common: 'Közönséges', Uncommon: 'Nem mindennapi', Rare: 'Ritka', VeryRare: 'Nagyon ritka', Legendary: 'Legendás', Artifact: 'Ereklye' },
+    damage: { Acid: 'sav', Bludgeoning: 'zúzó', Cold: 'hideg', Fire: 'tűz', Force: 'erő', Lightning: 'villám', Necrotic: 'nekrotikus',
+              Piercing: 'szúró', Poison: 'méreg', Psychic: 'pszichikai', Radiant: 'sugárzó', Slashing: 'vágó', Thunder: 'mennydörgés' },
+    target: { Strength: 'Erő', Dexterity: 'Ügyesség', Constitution: 'Állóképesség', Intelligence: 'Intelligencia', Wisdom: 'Bölcsesség', Charisma: 'Karizma',
+              ArmorClass: 'AC', Speed: 'Sebesség', MaxHitPoints: 'Max HP', Initiative: 'Kezdeményezés', AttackRoll: 'Támadás', DamageRoll: 'Sebzés',
+              SavingThrows: 'Mentődobások', SpellSaveDc: 'Varázslat DC', SpellAttack: 'Varázstámadás' },
+    props: { Special: 'Különleges', Light: 'Könnyű', Finesse: 'Kecses', Heavy: 'Nehéz', TwoHanded: 'Kétkezes', Versatile: 'Sokoldalú', Thrown: 'Hajítható',
+             Reach: 'Hosszú elérés', Loading: 'Töltés', Ammunition: 'Lőszer' },
+    weaponCat: { Simple: 'Egyszerű', Martial: 'Harci' },
+    armorCat: { Light: 'Könnyű páncél', Medium: 'Közepes páncél', Heavy: 'Nehéz páncél', Shield: 'Pajzs' },
+    ammo: { Arrow: 'Nyílvessző', Bolt: 'Számszeríjvessző', SlingBullet: 'Parittyagolyó', BlowgunNeedle: 'Fúvócső-tű' },
+    slot: { Head: 'Fej', Face: 'Arc', Throat: 'Nyak', Shoulders: 'Köpeny', Body: 'Páncél', Torso: 'Felsőtest', Arms: 'Kar',
+            Hands: 'Kesztyű', Waist: 'Öv', Feet: 'Csizma', Ring: 'Gyűrű', Hand: 'Kézben' },
+    rangeFt: (a, b) => b ? `${a}/${b} láb` : `${a} láb`, hit: n => `${n} találat`, strReq: n => `${n} Erő kell`, stealthDis: 'Lopakodás hátrány',
+    plusDex: '+ ÜGY', plusDexMax: n => `+ ÜGY (max ${n})`, heal: 'Gyógyít',
+    errors: { TemplateNotFound: 'A sablon nem található.', InventoryNotFound: 'Az inventory nem található.',
+              InvalidEnchantment: 'Az enchant 0 és 3 között lehet.', InvalidQuantity: 'Legalább 1 darab kell.', SpellNotFound: 'A varázslat nem található.' }
+  },
+  en: {
+    title: 'Item generator', playerView: 'Player view →', templates: 'Templates', editor: 'Customize', preview: 'Preview',
+    pickTemplate: 'Pick a template from the list on the left.', search: 'Search...', recipient: 'Give to', contents: 'Contents',
+    create: 'Create and give', created: n => `Created: ${n}`, deleted: 'Deleted.', confirmDelete: 'Sure?', empty: 'Empty.',
+    tabs: { all: 'All', Weapon: 'Weapons', Armor: 'Armor', Ammunition: 'Ammo', Consumable: 'Potions', Item: 'Other' },
+    kind: { Weapon: 'Weapon', Armor: 'Armor', Ammunition: 'Ammunition', Consumable: 'Consumable', Item: 'Item' },
+    nameEn: 'Name (English)', nameHu: 'Name (Hungarian)', autoName: 'Auto-named with the enchantment; your edits are kept.',
+    enchant: 'Enchantment', rarity: 'Rarity', rarityAuto: r => `Automatic (${r})`,
+    extraDamage: 'Extra damage on hit', addDamage: '+ Add damage', none: '—', modifiers: 'Bonuses', addModifier: '+ Add bonus',
+    spells: 'Spells on the item', addSpell: '+ Add spell', charges: 'Charges', chargesHint: 'Empty: no charges, the wielder uses their own spell slots. A number: that many charges, recharging on a long rest.',
+    chargesShort: n => `${n} charges`, ownSlots: 'own slots', cantrip: 'cantrip', allLevels: 'All levels', lvl: n => `level ${n}`, noSpells: 'No spells in the catalog yet.',
+    bonus: 'Bonus (+)', setTo: 'Sets to (=)', descEn: 'Description (English)', descHu: 'Description (Hungarian)', descHint: 'Leave empty to keep the template’s.',
+    quantity: 'Quantity', value: 'Price (gold)', homebrew: 'Homebrew', weightLbl: 'lb', gp: 'gp',
+    owner: { Character: 'character', Shop: 'shop', Chest: 'chest' },
+    rarityName: { Common: 'Common', Uncommon: 'Uncommon', Rare: 'Rare', VeryRare: 'Very rare', Legendary: 'Legendary', Artifact: 'Artifact' },
+    damage: { Acid: 'acid', Bludgeoning: 'bludgeoning', Cold: 'cold', Fire: 'fire', Force: 'force', Lightning: 'lightning', Necrotic: 'necrotic',
+              Piercing: 'piercing', Poison: 'poison', Psychic: 'psychic', Radiant: 'radiant', Slashing: 'slashing', Thunder: 'thunder' },
+    target: { Strength: 'Strength', Dexterity: 'Dexterity', Constitution: 'Constitution', Intelligence: 'Intelligence', Wisdom: 'Wisdom', Charisma: 'Charisma',
+              ArmorClass: 'AC', Speed: 'Speed', MaxHitPoints: 'Max HP', Initiative: 'Initiative', AttackRoll: 'Attack', DamageRoll: 'Damage',
+              SavingThrows: 'Saving throws', SpellSaveDc: 'Spell DC', SpellAttack: 'Spell attack' },
+    props: { Special: 'Special', Light: 'Light', Finesse: 'Finesse', Heavy: 'Heavy', TwoHanded: 'Two-handed', Versatile: 'Versatile', Thrown: 'Thrown',
+             Reach: 'Reach', Loading: 'Loading', Ammunition: 'Ammunition' },
+    weaponCat: { Simple: 'Simple', Martial: 'Martial' },
+    armorCat: { Light: 'Light armor', Medium: 'Medium armor', Heavy: 'Heavy armor', Shield: 'Shield' },
+    ammo: { Arrow: 'Arrow', Bolt: 'Bolt', SlingBullet: 'Sling bullet', BlowgunNeedle: 'Blowgun needle' },
+    slot: { Head: 'Head', Face: 'Face', Throat: 'Neck', Shoulders: 'Cloak', Body: 'Armor', Torso: 'Torso', Arms: 'Arms',
+            Hands: 'Gloves', Waist: 'Belt', Feet: 'Boots', Ring: 'Ring', Hand: 'Held' },
+    rangeFt: (a, b) => b ? `${a}/${b} ft` : `${a} ft`, hit: n => `${n} to hit`, strReq: n => `Str ${n} required`, stealthDis: 'Stealth disadvantage',
+    plusDex: '+ DEX', plusDexMax: n => `+ DEX (max ${n})`, heal: 'Heals',
+    errors: { TemplateNotFound: 'Template not found.', InventoryNotFound: 'Inventory not found.',
+              InvalidEnchantment: 'Enchantment must be between 0 and 3.', InvalidQuantity: 'Quantity must be at least 1.', SpellNotFound: 'Spell not found.' }
+  }
+};
+
+const store = {
+  get(key, fallback) { try { return localStorage.getItem(key) ?? fallback; } catch { return fallback; } },
+  set(key, value) { try { localStorage.setItem(key, value); } catch { } }
+};
+let lang = store.get('lang', 'hu');
+const t = () => I18N[lang];
+const $ = id => document.getElementById(id);
+
+// Ugyanazok az ikonok, mint a játékos oldalon
+const ICONS = {
+  head:   '<path d="M5 13a7 7 0 0 1 14 0v5l-3 2H8l-3-2v-5z"/><path d="M9 13h6M12 6v4"/>',
+  mask:   '<path d="M4 7c4-2 12-2 16 0 0 7-3 12-8 12S4 14 4 7z"/><path d="M8 11h2M14 11h2"/>',
+  cloak:  '<path d="M7 4h10l3 16-8-2-8 2L7 4z"/><path d="M9 4c1 3 5 3 6 0"/>',
+  armor:  '<path d="M6 4l6 2 6-2 2 5-3 2v9H7v-9L4 9l2-5z"/><path d="M12 6v14"/>',
+  bracer: '<path d="M7 5h10v14H7z"/><path d="M7 9h10M7 15h10"/>',
+  gloves: '<path d="M7 11V6a1.5 1.5 0 0 1 3 0v4m0-4a1.5 1.5 0 0 1 3 0v4m0-3a1.5 1.5 0 0 1 3 0v5l1 5H8l-2-5v-3a1.5 1.5 0 0 1 1-1.4"/>',
+  belt:   '<path d="M3 10h18v4H3z"/><path d="M10 9h4v6h-4z"/>',
+  boots:  '<path d="M8 4h5v10l5 2v4H6v-4l2-2V4z"/>',
+  amulet: '<path d="M7 4c0 5 10 5 10 0"/><circle cx="12" cy="14" r="5"/><circle cx="12" cy="14" r="2"/>',
+  ring:   '<circle cx="12" cy="14" r="6"/><path d="M9 7l3-3 3 3-3 2-3-2z"/>',
+  sword:  '<path d="M19 3l2 2-11 11-2-2L19 3z"/><path d="M6 14l4 4M4 20l3-3"/>',
+  axe:    '<path d="M14 4c4 0 6 3 6 6-3 0-6-2-6-6z"/><path d="M15 9L4 20"/>',
+  bow:    '<path d="M6 4c8 2 12 10 12 16"/><path d="M6 4l12 16"/><path d="M5 19L19 5m-3 0h3v3"/>',
+  crossbow: '<path d="M4 8c4-3 12-3 16 0"/><path d="M12 6v14"/><path d="M4 8l8 4 8-4"/><path d="M10 18h4"/>',
+  dagger: '<path d="M14 4l6-1-1 6-8 8-3-3 6-10z"/><path d="M8 14l-3 3 2 2 3-3"/>',
+  shield: '<path d="M12 3l7 3v6c0 4.5-3 8.2-7 9.5-4-1.3-7-5-7-9.5V6l7-3z"/>',
+  torch:  '<path d="M12 3c2 2.5 3 4.5 1.5 6.5-.8 1-2.2 1-3 0C9 7.5 10 5.5 12 3z"/><path d="M10 11h4l-1 10h-2l-1-10z"/>',
+  arrow:  '<path d="M4 20L18 6"/><path d="M13 5h6v6"/><path d="M4 20l1-4M4 20l4-1M7 17l-2 0M7 17l0 2"/>',
+  bolt:   '<path d="M5 19L17 7"/><path d="M14 5l5 0 0 5-5-5z"/><path d="M5 19l2-4 2 2-4 2z"/>',
+  fist:   '<path d="M7 11V8a1.5 1.5 0 0 1 3 0v2m0-2.5a1.5 1.5 0 0 1 3 0V10m0-1.5a1.5 1.5 0 0 1 3 0V11m0-1a1.5 1.5 0 0 1 3 0v4a6 6 0 0 1-6 6h-1a6 6 0 0 1-6-6v-2a1.5 1.5 0 0 1 3 0"/>',
+  run:    '<circle cx="14" cy="4.5" r="1.8"/><path d="M8 21l3-6 3 2v5M6 12l3-4 4 1 2 4 3 1"/>',
+  disengage: '<path d="M4 12h10M10 8l4 4-4 4"/><path d="M18 5v14"/>',
+  dodge:  '<path d="M4 18c4 0 4-12 8-12s4 12 8 12"/><path d="M12 3v3"/>',
+  help:   '<path d="M8 13l3 3 6-6"/><circle cx="12" cy="12" r="9"/>',
+  hide:   '<path d="M3 12s3.5-6 9-6c2 0 3.6.8 5 1.8M21 12s-3.5 6-9 6c-2 0-3.6-.8-5-1.8"/><path d="M4 20L20 4"/>',
+  search: '<circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/>',
+  ready:  '<path d="M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9"/>',
+  hand:   '<path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V11m0-6.5a1.5 1.5 0 0 1 3 0V11m0-5a1.5 1.5 0 0 1 3 0v8a6 6 0 0 1-6 6h-.5a6 6 0 0 1-5-2.7L3.5 14a1.5 1.5 0 0 1 2.4-1.7L8 14"/>',
+  shove:  '<path d="M3 12h9M8 8l4 4-4 4"/><rect x="15" y="5" width="6" height="14" rx="1"/>',
+  grapple: '<path d="M6 8c0-2 2-4 6-4s6 2 6 4v3a6 6 0 0 1-12 0z"/><path d="M9 10h6M12 17v4"/>',
+  throw:  '<circle cx="18" cy="6" r="2.5"/><path d="M3 20c3-8 8-12 13-13"/>',
+  spark:  '<path d="M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4z"/><path d="M19 3v4M17 5h4"/>',
+  star:   '<polygon points="12,3 14.6,9 21,9.3 16,13.4 17.7,20 12,16.3 6.3,20 8,13.4 3,9.3 9.4,9"/>',
+  wand:   '<path d="M4 20L16 8"/><path d="M15 4l1 2 2 1-2 1-1 2-1-2-2-1 2-1z"/><path d="M19 11l.5 1 1 .5-1 .5-.5 1-.5-1-1-.5 1-.5z"/>',
+  potion: '<path d="M10 3h4v3l3 4v8a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2v-8l3-4V3z"/><path d="M8 14h8"/>',
+  scroll: '<path d="M6 4h11a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/><path d="M9 8h6M9 12h6M9 16h3"/>',
+  rope:   '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="3.5"/>',
+  gem:    '<polygon points="6,4 18,4 21,9 12,20 3,9"/><path d="M3 9h18"/>',
+  bag:    '<path d="M6 8h12l1 12H5L6 8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>'
+};
+const svg = name => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">${ICONS[name] ?? ICONS.bag}</svg>`;
+const RARITY_COLOR = { Common: '#d0d0d0', Uncommon: '#2ecc71', Rare: '#4da3ff', VeryRare: '#c07bff', Legendary: '#ff9933', Artifact: '#ff6b6b' };
+const RARITIES = ['Common', 'Uncommon', 'Rare', 'VeryRare', 'Legendary', 'Artifact'];
+const DAMAGE_TYPES = ['Acid', 'Bludgeoning', 'Cold', 'Fire', 'Force', 'Lightning', 'Necrotic', 'Piercing', 'Poison', 'Psychic', 'Radiant', 'Slashing', 'Thunder'];
+const TARGETS = ['ArmorClass', 'AttackRoll', 'DamageRoll', 'SavingThrows', 'Strength', 'Dexterity', 'Constitution', 'Intelligence', 'Wisdom', 'Charisma',
+                 'Speed', 'MaxHitPoints', 'Initiative', 'SpellSaveDc', 'SpellAttack'];
+
+// A téma a játékos oldalon beállított színt használja
+(function applyTheme() {
+  const v = Number(store.get('theme', '215'));
+  const root = document.documentElement.style;
+  if (v > 360) { root.setProperty('--sa', '0%'); root.setProperty('--sb', '0%'); }
+  else root.setProperty('--h', v);
+})();
+
+// ---------- Állapot ----------
+let templates = [];
+let spells = [];
+let lastSpellLevel = '';   // a varázslat-sorok szintszűrője ('' = mind)
+const spellsOfLevel = level => (level ?? '') === '' ? spells : spells.filter(x => x.level === Number(level));
+let inventories = [];
+let activeTab = 'all';
+let tpl = null;       // a kiválasztott sablon
+let form = null;      // a testreszabás értékei
+let pendingDelete = null;
+
+const signed = n => (n >= 0 ? '+' : '') + n;
+const dice = (count, sides) => sides === 1 ? String(count) : `${count}d${sides}`;
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+async function api(url, options = {}) {
+  const res = await fetch(url, { ...options, headers: { 'Accept-Language': lang, ...options.headers } });
+  if (!res.ok) {
+    let message = res.statusText;
+    try { const body = await res.json(); message = t().errors[body.code] ?? body.code ?? message; } catch { }
+    throw new Error(message);
+  }
+  return res.status === 204 ? null : res.json();
+}
+
+let toastTimer;
+function toast(text, isError = false) {
+  const el = $('toast');
+  el.textContent = text;
+  el.className = 'show' + (isError ? ' error' : '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.className = '', 2200);
+}
+
+// ---------- Betöltés ----------
+async function loadAll() {
+  [templates, inventories, spells] = await Promise.all([api('/api/item-templates'), api('/api/inventories'), api('/api/spells')]);
+  if (tpl) tpl = templates.find(x => x.id === tpl.id) ?? null;
+  renderAll();
+  await loadInventoryItems();
+}
+
+async function loadInventoryItems() {
+  const id = $('recipient').value;
+  if (!id) { $('invItems').innerHTML = ''; return; }
+  const items = await api(`/api/inventories/${id}/items`);
+  $('invItems').innerHTML = items.length ? items.map(i => `
+    <div class="inv-item">
+      <span style="color:${RARITY_COLOR[i.rarity]}">${svg(iconOf(i))}</span>
+      <span class="nm" style="color:${RARITY_COLOR[i.rarity]}">${esc(i.name)}${i.quantity > 1 ? ` ×${i.quantity}` : ''}</span>
+      ${i.equippedSlot ? `<span class="eq">●</span>` : ''}
+      <button data-del="${i.id}" class="${pendingDelete === i.id ? 'confirm' : ''}">${pendingDelete === i.id ? t().confirmDelete : '✕'}</button>
+    </div>`).join('') : `<div class="empty">${t().empty}</div>`;
+
+  // Törlés két lépésben: első kattintás "Biztos?", második töröl
+  $('invItems').querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
+    const id = Number(b.dataset.del);
+    if (pendingDelete !== id) { pendingDelete = id; loadInventoryItems(); return; }
+    pendingDelete = null;
+    try { await api(`/api/items/${id}`, { method: 'DELETE' }); toast(t().deleted); } catch (e) { toast(e.message, true); }
+    loadInventoryItems();
+  });
+}
+
+// ---------- Ikon és szövegek ----------
+function iconOf(x) {
+  if (x.icon && ICONS[x.icon]) return x.icon;
+  if (x.weapon) return x.weapon.isRanged ? 'bow' : 'sword';
+  if (x.armor) return x.armor.category === 'Shield' ? 'shield' : 'armor';
+  if (x.ammunition) return 'arrow';
+  const bySlot = { Head: 'head', Face: 'mask', Throat: 'amulet', Shoulders: 'cloak', Torso: 'armor', Body: 'armor', Arms: 'bracer',
+                   Hands: 'gloves', Waist: 'belt', Feet: 'boots', Ring: 'ring', Hand: 'torch' };
+  return bySlot[x.wearSlot] ?? 'bag';
+}
+
+function shortStat(x) {
+  if (x.weapon) return x.weapon.damageDiceCount === 0 ? t().props.Special : `${dice(x.weapon.damageDiceCount, x.weapon.damageDiceSides)} ${t().damage[x.weapon.damageType]}`;
+  if (x.armor) return x.armor.category === 'Shield' ? `+${x.armor.baseArmorClass} AC` : `AC ${x.armor.baseArmorClass}`;
+  if (x.heal) return `${t().heal} ${x.heal.count}d${x.heal.sides} + ${x.heal.bonus}`;
+  if (x.ammunition) return t().ammo[x.ammunition.ammunitionType];
+  return x.wearSlot ? t().slot[x.wearSlot] : t().kind.Item;
+}
+
+// A backenddel azonos szabály: fegyver / pajzs / lőszer +1 uncommon...; páncél eggyel ritkább
+function autoRarity() {
+  if (!form.enchant) return tpl.rarity;
+  const bodyArmor = tpl.armor && tpl.armor.category !== 'Shield';
+  const level = Math.min(form.enchant + (bodyArmor ? 1 : 0), 4);
+  return RARITIES[Math.max(RARITIES.indexOf(tpl.rarity), level)];
+}
+const currentRarity = () => form.rarity ?? autoRarity();
+
+function autoName(base) { return form.enchant ? `+${form.enchant} ${base}` : base; }
+
+// ---------- Rajzolás ----------
+function renderAll() {
+  document.documentElement.lang = lang;
+  document.querySelectorAll('[data-t]').forEach(el => el.textContent = t()[el.dataset.t]);
+  document.querySelectorAll('.lang button').forEach(b => b.classList.toggle('active', b.dataset.lang === lang));
+  $('search').placeholder = t().search;
+  $('createBtn').textContent = t().create;
+
+  $('tplTabs').innerHTML = Object.entries(t().tabs).map(([k, v]) =>
+    `<button class="tab ${k === activeTab ? 'active' : ''}" data-tab="${k}">${v}</button>`).join('');
+  $('tplTabs').querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { activeTab = b.dataset.tab; renderTemplates(); renderAll(); });
+
+  const selected = $('recipient').value || store.get('dmRecipient', '');
+  $('recipient').innerHTML = inventories.map(i =>
+    `<option value="${i.id}">${esc(i.ownerName ?? i.name)} (${t().owner[i.type]})</option>`).join('');
+  if (inventories.some(i => String(i.id) === selected)) $('recipient').value = selected;
+
+  renderTemplates();
+  renderEditor();
+  renderPreview();
+}
+
+function renderTemplates() {
+  const q = $('search').value.trim().toLowerCase();
+  const list = templates.filter(x => (activeTab === 'all' || x.kind === activeTab)
+    && (!q || x.name.toLowerCase().includes(q) || x.nameEn.toLowerCase().includes(q)));
+  $('tplList').innerHTML = list.map(x => `
+    <div class="tpl ${tpl?.id === x.id ? 'active' : ''}" data-id="${x.id}" style="--c:${RARITY_COLOR[x.rarity]}">
+      <span style="color:${RARITY_COLOR[x.rarity]}">${svg(iconOf(x))}</span>
+      <div><div class="tn">${esc(x.name)}</div><div class="ts">${shortStat(x)}</div></div>
+    </div>`).join('') || `<div class="empty">—</div>`;
+  $('tplList').querySelectorAll('[data-id]').forEach(el => el.onclick = () => selectTemplate(Number(el.dataset.id)));
+}
+
+function selectTemplate(id) {
+  tpl = templates.find(x => x.id === id);
+  form = {
+    enchant: 0, rarity: null,
+    nameEn: tpl.nameEn, nameHu: tpl.nameHu, nameTouched: false,
+    descEn: '', descHu: '',
+    damages: [],   // [{ count, sides, type }]
+    spells: [],    // [{ spellId, charges, level }]  (level: szintszűrő, '' = mind)  (charges: '' = saját slotból)
+    modifiers: [],
+    quantity: tpl.kind === 'Ammunition' ? 10 : 1,
+    valueGp: tpl.valueInCopper / 100,
+    homebrew: tpl.isHomeBrew
+  };
+  renderTemplates();
+  renderEditor();
+  renderPreview();
+}
+
+function renderEditor() {
+  if (!tpl) { $('editor').innerHTML = `<div class="empty">${t().pickTemplate}</div>`; return; }
+  const canEnchant = !!(tpl.weapon || tpl.armor || tpl.ammunition);
+  const canExtra = !!(tpl.weapon || tpl.ammunition);
+  const opt = (value, label, selected) => `<option value="${value}" ${selected ? 'selected' : ''}>${label}</option>`;
+
+  $('editor').innerHTML = `
+    <div class="row2">
+      <div class="field"><label>${t().nameEn}</label><input type="text" id="fNameEn" value="${esc(form.nameEn)}"></div>
+      <div class="field"><label>${t().nameHu}</label><input type="text" id="fNameHu" value="${esc(form.nameHu)}"></div>
+    </div>
+    <div class="hint" style="margin:-6px 0 12px">${t().autoName}</div>
+
+    ${canEnchant ? `<div class="field"><label>${t().enchant}</label>
+      <div class="seg">${[0, 1, 2, 3].map(n => `<button data-ench="${n}" class="${form.enchant === n ? 'active' : ''}">${n ? '+' + n : '—'}</button>`).join('')}</div></div>` : ''}
+
+    <div class="row2">
+      <div class="field"><label>${t().rarity}</label>
+        <select id="fRarity">${opt('', t().rarityAuto(t().rarityName[autoRarity()]), form.rarity === null)}
+          ${RARITIES.map(r => opt(r, t().rarityName[r], form.rarity === r)).join('')}</select></div>
+      <div class="field"><label>&nbsp;</label><label class="check"><input type="checkbox" id="fHome" ${form.homebrew ? 'checked' : ''}> ${t().homebrew}</label></div>
+    </div>
+
+    ${canExtra ? `<div class="field"><label>${t().extraDamage}</label>
+      <div id="damages">${form.damages.map((d, i) => `
+        <div class="mod-row" style="grid-template-columns: 80px 90px 1fr 34px">
+          <select data-dc="${i}">${[1, 2, 3, 4, 5, 6].map(n => opt(n, n + 'd', d.count === n)).join('')}</select>
+          <select data-ds="${i}">${[4, 6, 8, 10, 12].map(n => opt(n, 'd' + n, d.sides === n)).join('')}</select>
+          <select data-dt="${i}">${DAMAGE_TYPES.map(x => opt(x, t().damage[x], d.type === x)).join('')}</select>
+          <button class="icon-x" data-dx="${i}">✕</button>
+        </div>`).join('')}</div>
+      <button class="small-btn" id="addDamage">${t().addDamage}</button></div>` : ''}
+
+    <div class="field"><label>${t().spells}</label>
+      ${spells.length ? `<div id="spellRows">${form.spells.map((sp, i) => `
+        <div class="mod-row" style="grid-template-columns: 96px 1fr 80px 34px">
+          <select data-sl="${i}">${opt('', t().allLevels, (sp.level ?? '') === '')}${[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => opt(n, n === 0 ? t().cantrip : t().lvl(n), sp.level === String(n))).join('')}</select>
+          <select data-sp="${i}">${spellsOfLevel(sp.level).map(x => opt(x.id, (sp.level ?? '') === '' ? `${esc(x.name)} (${x.level === 0 ? t().cantrip : t().lvl(x.level)})` : esc(x.name), sp.spellId === x.id)).join('')}</select>
+          <input type="number" min="1" data-sc="${i}" value="${sp.charges}" placeholder="${t().ownSlots}">
+          <button class="icon-x" data-sx="${i}">✕</button>
+        </div>`).join('')}</div>
+      <button class="small-btn" id="addSpell">${t().addSpell}</button>
+      <div class="hint">${t().chargesHint}</div>` : `<div class="hint">${t().noSpells}</div>`}
+    </div>
+
+    <div class="field"><label>${t().modifiers}</label>
+      <div id="mods">${form.modifiers.map((m, i) => `
+        <div class="mod-row">
+          <select data-mt="${i}">${TARGETS.map(x => opt(x, t().target[x], m.target === x)).join('')}</select>
+          <select data-mty="${i}">${opt('Bonus', t().bonus, m.type === 'Bonus')}${opt('SetTo', t().setTo, m.type === 'SetTo')}</select>
+          <input type="number" data-mv="${i}" value="${m.value}">
+          <button class="icon-x" data-mx="${i}">✕</button>
+        </div>`).join('')}</div>
+      <button class="small-btn" id="addMod">${t().addModifier}</button>
+    </div>
+
+    <div class="row2">
+      <div class="field"><label>${t().descEn}</label><textarea id="fDescEn" placeholder="${lang === 'en' ? esc(tpl.description) : ''}">${esc(form.descEn)}</textarea></div>
+      <div class="field"><label>${t().descHu}</label><textarea id="fDescHu" placeholder="${lang === 'hu' ? esc(tpl.description) : ''}">${esc(form.descHu)}</textarea></div>
+    </div>
+    <div class="hint" style="margin:-6px 0 12px">${t().descHint}</div>
+
+    <div class="row2">
+      <div class="field"><label>${t().quantity}</label><input type="number" id="fQty" min="1" value="${form.quantity}"></div>
+      <div class="field"><label>${t().value}</label><input type="number" id="fValue" min="0" step="0.01" value="${form.valueGp}"></div>
+    </div>`;
+
+  // Események: minden változás frissíti az állapotot és az előnézetet
+  const on = (id, ev, fn) => { const el = $(id); if (el) el[ev] = fn; };
+  on('fNameEn', 'oninput', e => { form.nameEn = e.target.value; form.nameTouched = true; renderPreview(); });
+  on('fNameHu', 'oninput', e => { form.nameHu = e.target.value; form.nameTouched = true; renderPreview(); });
+  on('fRarity', 'onchange', e => { form.rarity = e.target.value || null; renderPreview(); });
+  on('fHome', 'onchange', e => { form.homebrew = e.target.checked; renderPreview(); });
+  on('addDamage', 'onclick', () => { form.damages.push({ count: 1, sides: 6, type: 'Fire' }); renderEditor(); renderPreview(); });
+  on('addSpell', 'onclick', () => {
+    // az új sor az utoljára használt szintszűrővel indul
+    form.spells.push({ spellId: (spellsOfLevel(lastSpellLevel)[0] ?? spells[0]).id, charges: '', level: lastSpellLevel });
+    renderEditor(); renderPreview();
+  });
+  on('fDescEn', 'oninput', e => { form.descEn = e.target.value; renderPreview(); });
+  on('fDescHu', 'oninput', e => { form.descHu = e.target.value; renderPreview(); });
+  on('fQty', 'oninput', e => { form.quantity = Math.max(1, Number(e.target.value) || 1); renderPreview(); });
+  on('fValue', 'oninput', e => { form.valueGp = Math.max(0, Number(e.target.value) || 0); renderPreview(); });
+  on('addMod', 'onclick', () => { form.modifiers.push({ target: 'ArmorClass', type: 'Bonus', value: 1 }); renderEditor(); renderPreview(); });
+
+  $('editor').querySelectorAll('[data-ench]').forEach(b => b.onclick = () => {
+    form.enchant = Number(b.dataset.ench);
+    if (!form.nameTouched) { form.nameEn = autoName(tpl.nameEn); form.nameHu = autoName(tpl.nameHu); }
+    renderEditor(); renderPreview();
+  });
+  $('editor').querySelectorAll('[data-mt]').forEach(el => el.onchange = () => { form.modifiers[el.dataset.mt].target = el.value; renderPreview(); });
+  $('editor').querySelectorAll('[data-mty]').forEach(el => el.onchange = () => { form.modifiers[el.dataset.mty].type = el.value; renderPreview(); });
+  $('editor').querySelectorAll('[data-mv]').forEach(el => el.oninput = () => { form.modifiers[el.dataset.mv].value = Number(el.value) || 0; renderPreview(); });
+  $('editor').querySelectorAll('[data-mx]').forEach(el => el.onclick = () => { form.modifiers.splice(Number(el.dataset.mx), 1); renderEditor(); renderPreview(); });
+  // Plusz sebzések
+  $('editor').querySelectorAll('[data-dc]').forEach(el => el.onchange = () => { form.damages[el.dataset.dc].count = Number(el.value); renderPreview(); });
+  $('editor').querySelectorAll('[data-ds]').forEach(el => el.onchange = () => { form.damages[el.dataset.ds].sides = Number(el.value); renderPreview(); });
+  $('editor').querySelectorAll('[data-dt]').forEach(el => el.onchange = () => { form.damages[el.dataset.dt].type = el.value; renderPreview(); });
+  $('editor').querySelectorAll('[data-dx]').forEach(el => el.onclick = () => { form.damages.splice(Number(el.dataset.dx), 1); renderEditor(); renderPreview(); });
+  // Varázslatok
+  // Szintszűrő: csak az adott szintű varázslatok jelennek meg a listában
+  $('editor').querySelectorAll('[data-sl]').forEach(el => el.onchange = () => {
+    const row = form.spells[el.dataset.sl];
+    row.level = lastSpellLevel = el.value;
+    const list = spellsOfLevel(row.level);
+    if (!list.some(x => x.id === row.spellId)) row.spellId = list[0]?.id ?? row.spellId;
+    renderEditor(); renderPreview();
+  });
+  $('editor').querySelectorAll('[data-sp]').forEach(el => el.onchange = () => { form.spells[el.dataset.sp].spellId = Number(el.value); renderPreview(); });
+  $('editor').querySelectorAll('[data-sc]').forEach(el => el.oninput = () => { form.spells[el.dataset.sc].charges = el.value; renderPreview(); });
+  $('editor').querySelectorAll('[data-sx]').forEach(el => el.onclick = () => { form.spells.splice(Number(el.dataset.sx), 1); renderEditor(); renderPreview(); });
+}
+
+// Előnézet: így fog kinézni a tárgy a játékosnál
+function renderPreview() {
+  $('createBtn').disabled = !tpl || !$('recipient').value;
+  if (!tpl) { $('preview').innerHTML = `<div class="empty">${t().pickTemplate}</div>`; return; }
+
+  const rarity = currentRarity();
+  const color = RARITY_COLOR[rarity];
+  const name = lang === 'hu' ? (form.nameHu || form.nameEn) : (form.nameEn || form.nameHu);
+  const ench = form.enchant;
+
+  let main = '';
+  const chips = [], mods = [], warns = [];
+  if (tpl.weapon) {
+    const w = tpl.weapon;
+    main = w.damageDiceCount === 0 ? '' : `${dice(w.damageDiceCount, w.damageDiceSides)}${ench ? ' + ' + ench : ''} ${t().damage[w.damageType]}`;
+    if (ench) mods.push(t().hit(signed(ench)));
+    if (w.rangeNormal) chips.push(t().rangeFt(w.rangeNormal, w.rangeLong));
+    const flags = w.properties === 'None' ? [] : w.properties.split(', ');
+    flags.forEach(f => chips.push(t().props[f] ?? f));
+  } else if (tpl.armor) {
+    const a = tpl.armor;
+    main = a.category === 'Shield' ? `+${a.baseArmorClass + ench} AC`
+      : `AC ${a.baseArmorClass + ench} ${a.maxDexBonus === null ? t().plusDex : a.maxDexBonus > 0 ? t().plusDexMax(a.maxDexBonus) : ''}`;
+    if (a.strengthRequirement) warns.push(t().strReq(a.strengthRequirement));
+    if (a.stealthDisadvantage) warns.push(t().stealthDis);
+  } else if (tpl.heal) {
+    main = `${t().heal} ${tpl.heal.count}d${tpl.heal.sides} + ${tpl.heal.bonus}`;
+  } else if (tpl.ammunition && ench) {
+    mods.push(t().hit(signed(ench)), `${signed(ench)} ${t().target.DamageRoll}`);
+  }
+  if (tpl.weapon || tpl.ammunition) {
+    const extras = tpl.damageBonuses.concat(form.damages).map(d => `+${dice(d.count, d.sides)} ${t().damage[d.type]}`);
+    if (tpl.ammunition && !main && extras.length) main = extras.join(', ');
+    else mods.push(...extras);
+  }
+  const spellChips = tpl.spells.map(sp => ({ name: sp.name, charges: sp.maxCharges ?? '' }))
+    .concat(form.spells.map(sp => ({ name: spells.find(x => x.id === sp.spellId)?.name ?? '?', charges: sp.charges })))
+    .map(sp => `✦ ${esc(sp.name)} · ${Number(sp.charges) > 0 ? t().chargesShort(sp.charges) : t().ownSlots}`);
+  tpl.modifiers.concat(form.modifiers).forEach(m =>
+    mods.push(m.type === 'SetTo' ? `${t().target[m.target]} = ${m.value}` : `${signed(m.value)} ${t().target[m.target]}`));
+  if (form.homebrew) chips.push(t().homebrew);
+
+  const type = tpl.armor ? t().armorCat[tpl.armor.category]
+    : tpl.weapon ? `${t().weaponCat[tpl.weapon.category]} ${t().kind.Weapon.toLowerCase()}`
+    : tpl.ammunition ? t().ammo[tpl.ammunition.ammunitionType]
+    : tpl.wearSlot ? t().slot[tpl.wearSlot] : t().kind[tpl.kind];
+  const desc = (lang === 'hu' ? form.descHu || form.descEn : form.descEn || form.descHu) || tpl.description;
+
+  $('preview').innerHTML = `
+    <div class="preview">
+      <div class="p-head">
+        <div class="cell r-${rarity}" style="color:${color}">${svg(iconOf(tpl))}</div>
+        <div><h3 class="fantasy" style="color:${color}">${esc(name)}${form.quantity > 1 ? ` ×${form.quantity}` : ''}</h3>
+          <div class="p-sub">${t().rarityName[rarity]} • ${type}</div></div>
+      </div>
+      <div class="p-stat"><b>${main || '—'}</b><span>${tpl.weight} ${t().weightLbl} • ${form.valueGp} ${t().gp}</span></div>
+      ${chips.length || mods.length || warns.length || spellChips.length ? `<div class="chips">
+        ${mods.map(m => `<span class="mod">${m}</span>`).join('')}
+        ${spellChips.map(c => `<span class="spell">${c}</span>`).join('')}
+        ${chips.map(c => `<span>${c}</span>`).join('')}
+        ${warns.map(w => `<span class="warn">${w}</span>`).join('')}</div>` : ''}
+      ${desc ? `<p class="p-desc">${esc(desc)}</p>` : ''}
+    </div>`;
+}
+
+// ---------- Létrehozás ----------
+async function create() {
+  const body = {
+    templateId: tpl.id,
+    inventoryId: Number($('recipient').value),
+    enchantment: form.enchant,
+    rarity: form.rarity,
+    // Ha a DM nem írta át a nevet, a backend rakja össze ("+1 ..."), így a hiányzó nyelv is jó lesz
+    name: form.nameTouched ? { en: form.nameEn, hu: form.nameHu } : null,
+    description: form.descEn || form.descHu ? { en: form.descEn, hu: form.descHu } : null,
+    modifiers: form.modifiers,
+    damageBonuses: (tpl.weapon || tpl.ammunition)
+      ? form.damages.map(d => ({ count: d.count, sides: d.sides, bonus: 0, type: d.type })) : [],
+    // töltet: üres = saját spellslotból (null)
+    spells: form.spells.map(sp => ({ spellId: sp.spellId, maxCharges: Number(sp.charges) > 0 ? Number(sp.charges) : null })),
+    quantity: form.quantity,
+    valueInCopper: Math.round(form.valueGp * 100),
+    isHomeBrew: form.homebrew
+  };
+  try {
+    await api('/api/items/generate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    toast(t().created(lang === 'hu' ? form.nameHu || form.nameEn : form.nameEn));
+    await loadInventoryItems();
+  } catch (e) { toast(e.message, true); }
+}
+
+// ---------- Indítás ----------
+$('search').oninput = renderTemplates;
+$('createBtn').onclick = create;
+$('recipient').onchange = () => { store.set('dmRecipient', $('recipient').value); pendingDelete = null; loadInventoryItems(); renderPreview(); };
+document.querySelectorAll('.lang button').forEach(b => b.onclick = () => { lang = b.dataset.lang; store.set('lang', lang); loadAll(); });
+
+loadAll().catch(e => toast(e.message, true));
+</script>
+</body>
+</html>

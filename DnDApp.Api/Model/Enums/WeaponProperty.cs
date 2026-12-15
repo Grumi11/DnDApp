@@ -14,6 +14,7 @@ namespace DnDApp.Api.Model
         Thrown = 32,      // hajítható
         Reach = 64,       // +5 láb elérés
         Loading = 128,    // körönként egy lövés
-        Ammunition = 256  // lőszer kell hozzá
+        Ammunition = 256, // lőszer kell hozzá
+        Special = 512     // különleges szabály (pl. Lance, Net)
     }
 }

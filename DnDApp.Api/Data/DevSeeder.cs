@@ -3,13 +3,35 @@ using Microsoft.EntityFrameworkCore;
 
 namespace DnDApp.Api.Data
 {
-    // Tesztadatok fejlesztéshez. Csak akkor fut, ha még nincs egy kampány sem.
+    // Tesztadatok fejlesztéshez. Minden rész csak akkor fut, ha az még hiányzik az adatbázisból,
+    // így új részek (pl. a sablon katalógus) nullázás nélkül is bekerülnek.
     public static class DevSeeder
     {
         public static async Task SeedAsync(AppDbContext db)
         {
-            if (await db.Campaigns.AnyAsync())
-                return;
+            if (!await db.Campaigns.AnyAsync())
+                await SeedCampaignAsync(db);
+
+            await TemplateCatalog.SeedAsync(db);
+            await SpellCatalog.SeedAsync(db);
+            await ClassCatalog.SeedAsync(db);
+
+            await EnsureDmChestAsync(db);
+        }
+
+        // A DM saját ládája: ide generálhat tárgyakat, amiket még nem adott oda senkinek
+        private static async Task EnsureDmChestAsync(AppDbContext db)
+        {
+            if (await db.Inventories.AnyAsync(i => i.Type == InventoryType.Chest)) return;
+            var campaign = await db.Campaigns.FirstOrDefaultAsync();
+            if (campaign == null) return;
+
+            db.Inventories.Add(new Inventory { CampaignId = campaign.Id, Name = "DM láda", Type = InventoryType.Chest });
+            await db.SaveChangesAsync();
+        }
+
+        private static async Task SeedCampaignAsync(AppDbContext db)
+        {
 
             // Felhasználók (jelszó nélkül, csak tesztre; a regisztráció később jön)
             var dm = NewUser("dm", "dm@test.local");
@@ -472,7 +494,7 @@ namespace DnDApp.Api.Data
             DamageType extraType, Rarity rarity, LocalizedText description) => new()
         {
             Name = name, AmmunitionType = type, Quantity = quantity, Rarity = rarity, Description = description,
-            ExtraDamageDiceCount = 1, ExtraDamageDiceSides = extraDieSides, ExtraDamageType = extraType,
+            DamageBonuses = { new ItemDamageBonus { DiceCount = 1, DiceSides = extraDieSides, DamageType = extraType } },
             IsHomeBrew = true, Weight = 0.05m, ValueInCopper = 5000,
             Icon = type == AmmunitionType.Bolt ? "bolt" : "arrow"
         };

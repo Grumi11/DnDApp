@@ -41,5 +41,11 @@ namespace DnDApp.Api.Model
 
         // Bónuszok, amiket a tárgy ad (pl. +1 STR, +1 AC)
         public List<ItemModifier> Modifiers { get; set; } = new();
+
+        // Plusz sebzések találatkor (fegyver, lőszer), pl. +1d6 fire, +1d4 poison
+        public List<ItemDamageBonus> DamageBonuses { get; set; } = new();
+
+        // Varázslatok, amiket a tárgy ad (felvett állapotban használhatók), pl. egy bot Fireballja
+        public List<ItemSpell> Spells { get; set; } = new();
     }
 }

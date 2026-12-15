@@ -339,6 +339,7 @@
   .props span { font-size: 11px; padding: 3px 7px; border-radius: 99px; background: var(--bg-raise); border: 1px solid var(--accent-line); }
   .props span.mod { color: #8fe07a; border-color: #8fe07a55; }
   .props span.warn { color: #f0a050; border-color: #f0a05055; }
+  .props span.spellchip { color: #e0a8ff; border-color: #c07bff66; }
   .d-desc { font-size: 12.5px; line-height: 1.5; color: #d4cec0; margin: 8px 0 0; }
   .d-actions { margin-top: 12px; display: flex; gap: 8px; }
   .btn { flex: 1; padding: 11px; border-radius: 10px; border: 0; cursor: pointer; font-family: 'Cinzel', serif; font-weight: 700; font-size: 13px; letter-spacing: .03em;
@@ -551,7 +552,8 @@ const I18N = {
                  Arms: 'Kar', Hands: 'Kesztyű', Waist: 'Öv', Feet: 'Csizma', Ring1: 'Gyűrű 1', Ring2: 'Gyűrű 2',
                  MainHand: 'Fő', OffHand: 'Mellék', RangedMainHand: 'Fő', RangedOffHand: 'Mellék' },
     melee: 'Közelharc', ranged: 'Távolsági', rangedWeapon: 'távolsági fegyver', meleeWeapon: 'közelharci fegyver',
-    props: { Light: 'Könnyű', Finesse: 'Kecses', Heavy: 'Nehéz', TwoHanded: 'Kétkezes', Thrown: 'Hajítható',
+    itemSpellCharges: (n, max) => `${n}/${max} töltet`, itemSpellSlots: 'saját spellslotból',
+    props: { Special: 'Különleges', Light: 'Könnyű', Finesse: 'Kecses', Heavy: 'Nehéz', TwoHanded: 'Kétkezes', Thrown: 'Hajítható',
              Reach: 'Hosszú elérés', Loading: 'Töltés', Ammunition: 'Lőszer' },
     abilities: { Strength: 'ERŐ', Dexterity: 'ÜGY', Constitution: 'ÁLL', Intelligence: 'INT', Wisdom: 'BÖL', Charisma: 'KAR' },
     rarity: { Common: 'Közönséges', Uncommon: 'Nem mindennapi', Rare: 'Ritka', VeryRare: 'Nagyon ritka', Legendary: 'Legendás', Artifact: 'Ereklye' },
@@ -633,7 +635,8 @@ const I18N = {
                  Arms: 'Arms', Hands: 'Gloves', Waist: 'Belt', Feet: 'Boots', Ring1: 'Ring 1', Ring2: 'Ring 2',
                  MainHand: 'Main', OffHand: 'Off', RangedMainHand: 'Main', RangedOffHand: 'Off' },
     melee: 'Melee', ranged: 'Ranged', rangedWeapon: 'ranged weapon', meleeWeapon: 'melee weapon',
-    props: { Light: 'Light', Finesse: 'Finesse', Heavy: 'Heavy', TwoHanded: 'Two-handed', Thrown: 'Thrown',
+    itemSpellCharges: (n, max) => `${n}/${max} charges`, itemSpellSlots: 'uses your spell slots',
+    props: { Special: 'Special', Light: 'Light', Finesse: 'Finesse', Heavy: 'Heavy', TwoHanded: 'Two-handed', Thrown: 'Thrown',
              Reach: 'Reach', Loading: 'Loading', Ammunition: 'Ammunition' },
     abilities: { Strength: 'STR', Dexterity: 'DEX', Constitution: 'CON', Intelligence: 'INT', Wisdom: 'WIS', Charisma: 'CHA' },
     rarity: { Common: 'Common', Uncommon: 'Uncommon', Rare: 'Rare', VeryRare: 'Very rare', Legendary: 'Legendary', Artifact: 'Artifact' },
@@ -704,6 +707,7 @@ const ICONS = {
   throw:  '<circle cx="18" cy="6" r="2.5"/><path d="M3 20c3-8 8-12 13-13"/>',
   spark:  '<path d="M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4z"/><path d="M19 3v4M17 5h4"/>',
   star:   '<polygon points="12,3 14.6,9 21,9.3 16,13.4 17.7,20 12,16.3 6.3,20 8,13.4 3,9.3 9.4,9"/>',
+  wand:   '<path d="M4 20L16 8"/><path d="M15 4l1 2 2 1-2 1-1 2-1-2-2-1 2-1z"/><path d="M19 11l.5 1 1 .5-1 .5-.5 1-.5-1-1-.5 1-.5z"/>',
   potion: '<path d="M10 3h4v3l3 4v8a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2v-8l3-4V3z"/><path d="M8 14h8"/>',
   scroll: '<path d="M6 4h11a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/><path d="M9 8h6M9 12h6M9 16h3"/>',
   rope:   '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="3.5"/>',
@@ -913,7 +917,7 @@ function renderDetails() {
   const props = [];
   if (item.weapon) {
     const w = item.weapon;
-    mainStat = `${w.damageDiceCount}d${w.damageDiceSides} ${t().damage[w.damageType]}`;
+    mainStat = w.damageDiceCount === 0 ? '' : `${diceText({ count: w.damageDiceCount, sides: w.damageDiceSides, bonus: 0, type: w.damageType })}`;
     // A [Flags] enum JSON-ban így jön: "Finesse, Light, Thrown"
     const flags = w.properties === 'None' ? [] : w.properties.split(', ');
     for (const f of flags) {
@@ -922,9 +926,9 @@ function renderDetails() {
     }
     if (w.ammunitionType) props.push(t().usesAmmo(t().ammo[w.ammunitionType].toLowerCase()));
   }
-  if (item.ammunition?.extraDamageDiceCount) {
-    const am = item.ammunition;
-    mainStat = t().onHit(`${am.extraDamageDiceCount}d${am.extraDamageDiceSides} ${t().damage[am.extraDamageType]}`);
+  // Lőszernél a plusz sebzés a fő érték; fegyvernél zöld címkék lesznek (lent)
+  if (item.ammunition && item.damageBonuses.length) {
+    mainStat = t().onHit(item.damageBonuses.map(diceText).join(', +'));
   }
   if (item.armor) {
     const a = item.armor;
@@ -935,6 +939,9 @@ function renderDetails() {
   if (item.armor?.strengthRequirement) warnings.push(t().strReq(item.armor.strengthRequirement));
   if (item.armor?.stealthDisadvantage) warnings.push(t().stealthDis);
   if (item.isHomeBrew) props.push(t().homebrew);
+  const extraDamage = item.ammunition ? [] : item.damageBonuses.map(d => '+' + diceText(d));
+  const spellChips = item.spells.map(sp => `✦ ${sp.name} · ${sp.maxCharges != null
+    ? t().itemSpellCharges(sp.maxCharges - sp.chargesUsed, sp.maxCharges) : t().itemSpellSlots}`);
   const mods = item.modifiers.map(m => m.type === 'SetTo'
     ? `${t().target[m.target]} = ${m.value}` : `${signed(m.value)} ${t().target[m.target]}`);
 
@@ -957,8 +964,10 @@ function renderDetails() {
       <button class="close" id="closeDetails">✕</button>
     </div>
     <div class="d-stat"><b>${mainStat || '—'}</b><span>${item.quantity > 1 ? t().pieces(item.quantity) + ' • ' : ''}${item.weight} ${t().weightUnit} • ${value}</span></div>
-    ${props.length || mods.length || warnings.length ? `<div class="props">
+    ${props.length || mods.length || warnings.length || extraDamage.length || spellChips.length ? `<div class="props">
+      ${extraDamage.map(m => `<span class="mod">${m}</span>`).join('')}
       ${mods.map(m => `<span class="mod">${m}</span>`).join('')}
+      ${spellChips.map(m => `<span class="spellchip">${m}</span>`).join('')}
       ${props.map(p => `<span>${p}</span>`).join('')}
       ${warnings.map(w => `<span class="warn">${w}</span>`).join('')}
     </div>` : ''}
@@ -1435,7 +1444,7 @@ async function loadActions() {
 
 const diceText = d => {
   if (!d) return '';
-  const dice = d.count > 0 ? `${d.count}d${d.sides}` : '';
+  const dice = d.count > 0 ? (d.sides === 1 ? String(d.count) : `${d.count}d${d.sides}`) : '';
   const bonus = d.bonus ? (dice ? ` ${d.bonus > 0 ? '+' : '−'} ${Math.abs(d.bonus)}` : String(d.bonus)) : '';
   return `${dice}${bonus}${d.type ? ' ' + t().damage[d.type] : ''}`;
 };
@@ -1452,7 +1461,7 @@ function allActions() {
 }
 
 function tabOf(x) {
-  return { Weapon: 'attack', Unarmed: 'attack', Spell: 'spell', Feature: 'feature', Item: 'item', Basic: 'basic' }[x.kind];
+  return { Weapon: 'attack', Unarmed: 'attack', Spell: 'spell', ItemSpell: 'spell', Feature: 'feature', Item: 'item', Basic: 'basic' }[x.kind];
 }
 
 // Használható-e most: van-e még rá action / bonus action / reaction, slot, használat, darab
@@ -1461,7 +1470,7 @@ function canUse(x) {
   if (x.cost === 'Action' && e.actionUsed) return false;
   if (x.cost === 'BonusAction' && e.bonusActionUsed) return false;
   if (x.cost === 'Reaction' && e.reactionUsed) return false;
-  if (x.kind === 'Spell' && x.spellLevel > 0) return availableSlots(x.spellLevel).length > 0;
+  if ((x.kind === 'Spell' || (x.kind === 'ItemSpell' && !x.resourceKey)) && x.spellLevel > 0) return availableSlots(x.spellLevel).length > 0;
   if (x.resourceKey) {
     const r = actionsData.resources.find(r => r.key === x.resourceKey);
     return !r || r.used < r.max;
@@ -1476,7 +1485,7 @@ function availableSlots(level) {
 }
 
 function actionIcon(x) {
-  if (x.kind === 'Spell') return { name: 'spark', color: DAMAGE_COLOR[x.damage?.type] ?? 'var(--accent-bright)' };
+  if (x.kind === 'Spell' || x.kind === 'ItemSpell') return { name: 'spark', color: DAMAGE_COLOR[x.damage?.type] ?? 'var(--accent-bright)' };
   if (x.kind === 'Feature') return { name: 'star', color: 'var(--accent-bright)' };
   if (x.kind === 'Weapon') {
     const fake = { icon: x.icon, weapon: { isRanged: x.hand === 'RangedMainHand' || x.hand === 'RangedOffHand' } };
@@ -1544,16 +1553,16 @@ function renderActions() {
   // Erőforrások: spellslotok (kék rombusz), pact (lila), képességek (narancs kör)
   const resources = a.resources.map(r => {
     const label = r.kind === 'SpellSlot' ? t().resSlot(r.slotLevel) : r.kind === 'PactSlot' ? t().resPact(r.slotLevel) : r.name;
-    const color = r.kind === 'SpellSlot' ? '#4da3ff' : r.kind === 'PactSlot' ? '#b06cff' : '#f0a030';
+    const color = r.kind === 'SpellSlot' ? '#4da3ff' : r.kind === 'PactSlot' ? '#b06cff' : r.kind === 'ItemCharges' ? '#e05cff' : '#f0a030';
     const pips = Array.from({ length: r.max }, (_, i) =>
-      `<span class="pip ${r.kind === 'Feature' ? 'round' : ''} ${i < r.max - r.used ? 'full' : ''}" style="--pip:${color}"></span>`).join('');
+      `<span class="pip ${r.kind === 'Feature' || r.kind === 'ItemCharges' ? 'round' : ''} ${i < r.max - r.used ? 'full' : ''}" style="--pip:${color}"></span>`).join('');
     return `<div class="res-row"><span class="rl" title="${label}">${label}</span><span class="pips">${pips}</span></div>`;
   }).join('');
 
   const list = allActions().filter(x => activeActTab === 'all' || tabOf(x) === activeActTab);
   const cells = list.map((x, i) => {
     const ic = actionIcon(x);
-    const lvl = x.kind === 'Spell' ? `<span class="lvl">${x.spellLevel === 0 ? '∞' : x.spellLevel}</span>`
+    const lvl = x.kind === 'Spell' || x.kind === 'ItemSpell' ? `<span class="lvl">${x.spellLevel === 0 ? '∞' : x.spellLevel}</span>`
               : x.quantity > 1 ? `<span class="lvl">x${x.quantity}</span>` : '';
     return `<div class="cell r-${x.rarity} ${canUse(x) ? '' : 'unavailable'}" data-act="${i}" style="color:${ic.color}">
               ${costMark(x.cost)}${lvl}${svg(ic.name, 'class="ic"')}<span class="name">${x.name}</span></div>`;
@@ -1658,16 +1667,16 @@ function openAction(x) {
   const stats = [];
   if (x.attackBonus != null) stats.push(t().hit(signed(x.attackBonus)));
   if (x.saveDc != null) stats.push(t().saveDc(t().target[x.saveAbility], x.saveDc));
-  if (x.damage) stats.push(diceText(x.damage));
+  if (x.damage) stats.push(diceText(x.damage) + (x.extraDamage?.length ? ' + ' + x.extraDamage.map(diceText).join(' + ') : ''));
   if (x.heal) stats.push('♥ ' + diceText(x.heal));
 
-  const subtitle = [t().cost[x.cost], x.kind === 'Spell' ? (x.spellLevel === 0 ? t().cantrip : t().spellLvl(x.spellLevel)) : null,
+  const subtitle = [t().cost[x.cost], x.kind === 'Spell' || x.kind === 'ItemSpell' ? (x.spellLevel === 0 ? t().cantrip : t().spellLvl(x.spellLevel)) : null,
                     x.quantity ? `${x.quantity} db` : null].filter(Boolean).join(' • ');
 
   // Választók: spellslot (upcast), lőszer, gyógyítás dobott értéke
   let selectedSlot = null, selectedAmmo = null;
   let options = '';
-  if (x.kind === 'Spell' && x.spellLevel > 0) {
+  if ((x.kind === 'Spell' || (x.kind === 'ItemSpell' && !x.resourceKey)) && x.spellLevel > 0) {
     const slots = availableSlots(x.spellLevel);
     selectedSlot = slots[0]?.key ?? null;
     options += `<div class="d-sub" style="margin-top:10px">${t().slotTitle}</div><div class="opt-row">${slots.map((r, i) =>
@@ -1676,7 +1685,7 @@ function openAction(x) {
   if (x.ammoOptions?.length) {
     options += `<div class="d-sub" style="margin-top:10px">${t().ammoTitle}</div><div class="opt-row">
       <button class="opt active" data-ammo="">${t().basicAmmo}</button>
-      ${x.ammoOptions.map(o => `<button class="opt" data-ammo="${o.itemId}" style="color:${RARITY_COLOR[o.rarity]}">${o.name} ×${o.quantity}${o.extraDamage ? ` (+${diceText(o.extraDamage)})` : ''}</button>`).join('')}</div>`;
+      ${x.ammoOptions.map(o => `<button class="opt" data-ammo="${o.itemId}" style="color:${RARITY_COLOR[o.rarity]}">${o.name} ×${o.quantity}${o.extraDamage?.length ? ` (+${o.extraDamage.map(diceText).join(', +')})` : ''}</button>`).join('')}</div>`;
   }
   if (x.heal) options += `<input class="num-input" id="healAmount" type="number" inputmode="numeric" min="0" placeholder="${t().rolledHeal}">`;
 

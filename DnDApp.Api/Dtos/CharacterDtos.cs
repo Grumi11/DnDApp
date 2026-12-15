@@ -22,13 +22,11 @@ namespace DnDApp.Api.Dtos
         DamageType DamageType,
         bool IsRanged,
         WeaponProperty Properties,
-        AmmunitionType? AmmunitionType);
+        AmmunitionType? AmmunitionType,
+        int? RangeNormal = null,
+        int? RangeLong = null);
 
-    public record AmmunitionInfoDto(
-        AmmunitionType AmmunitionType,
-        int? ExtraDamageDiceCount,
-        int? ExtraDamageDiceSides,
-        DamageType? ExtraDamageType);
+    public record AmmunitionInfoDto(AmmunitionType AmmunitionType);
 
     public record ArmorInfoDto(
         ArmorCategory Category,
@@ -54,7 +52,13 @@ namespace DnDApp.Api.Dtos
         WeaponInfoDto? Weapon,  // csak fegyvernél
         ArmorInfoDto? Armor,    // csak páncélnál / pajzsnál
         AmmunitionInfoDto? Ammunition, // csak különleges lőszernél
-        List<ModifierDto> Modifiers);
+        List<ModifierDto> Modifiers,
+        List<DiceDto> DamageBonuses,       // plusz sebzések találatkor
+        List<ItemSpellInfoDto> Spells);    // varázslatok, amiket a tárgy ad
+
+    // Egy tárgy varázslata. Id: az ItemSpell (vagy sablonnál ItemTemplateSpell) azonosítója
+    // MaxCharges: null = töltet nélkül (a saját spellslotokból)
+    public record ItemSpellInfoDto(int Id, int SpellId, string Name, int Level, int? MaxCharges, int ChargesUsed);
 
     public record CharacterSheetDto(
         int Id,

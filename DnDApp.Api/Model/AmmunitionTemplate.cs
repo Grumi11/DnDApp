@@ -7,8 +7,5 @@ namespace DnDApp.Api.Model
     public class AmmunitionTemplate : ItemTemplate
     {
         public AmmunitionType AmmunitionType { get; set; }
-        public int? ExtraDamageDiceCount { get; set; }
-        public int? ExtraDamageDiceSides { get; set; }
-        public DamageType? ExtraDamageType { get; set; }
     }
 }

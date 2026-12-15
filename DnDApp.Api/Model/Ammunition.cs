@@ -8,10 +8,5 @@ namespace DnDApp.Api.Model
     public class Ammunition : Item
     {
         public AmmunitionType AmmunitionType { get; set; }
-
-        // Plusz sebzés találatkor, pl. 1d4 Thunder. null = nincs (pl. egy sima +1-es nyílvessző)
-        public int? ExtraDamageDiceCount { get; set; }
-        public int? ExtraDamageDiceSides { get; set; }
-        public DamageType? ExtraDamageType { get; set; }
     }
 }
